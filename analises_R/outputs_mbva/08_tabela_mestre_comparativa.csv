@@ -1,0 +1,7 @@
+﻿"Condicao","Modelo","Sensibilidade_Estimativa","Sensibilidade_IC_95","Especificidade_Estimativa","Especificidade_IC_95","AUC_SROC","Correlacao_rho","Status_Convergencia"
+"Demencia","Frequentist bivariate (Reitsma)",91.57468823723714,"88.1-94.1",88.0138091130649,"81.5-92.5",0.925492709905286,"-1.000","N/A (frequentista)"
+"Demencia","Multiple thresholds (diagmeta)",98.35333528624147,"90.2-99.7",87.19089197138005,"68.2-95.6",0.7929940047442586,"N/A","Nao convergiu"
+"Demencia","Bayesian bivariate (BBM)",,"N/A",,"N/A",,"N/A","Nao ajustado"
+"MCI","Frequentist bivariate (Reitsma)",85.12302465326856,"81.6-88.1",82.09831342076562,"67.6-91.0",0.847116551360107,"-1.000","N/A (frequentista)"
+"MCI","Multiple thresholds (diagmeta)",,"N/A",,"N/A",,"N/A","Nao convergiu (cortes nao monotonicos)"
+"MCI","Bayesian bivariate (BBM)",84.34482490426221,"80.2-87.8",79.5139878812857,"65.6-89.4",,"0.026","Rhat max = 1.006; ESS min = 5188"

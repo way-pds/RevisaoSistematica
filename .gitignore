@@ -1,0 +1,51 @@
+# ==========================================
+# DADOS SENSÍVEIS E ARQUIVOS GRANDES (NUNCA COMMITAR)
+# ==========================================
+# Planilhas de dados brutos (contém dados de pacientes/estudos)
+*.xlsx
+*.xls
+analises_R/outputs/**/*.csv
+analises_R/outputs_mbva/**/*.csv
+analises_R/outputs_mml/**/*.csv
+analises_R/outputs_mb/**/*.csv
+# Exceção: permitir CSVs de resultados sumários e tabelas de metadados
+!analises_R/outputs/00_resumo_base.csv
+!analises_R/outputs_mbva/08_tabela_mestre_comparativa.csv
+
+# ==========================================
+# OUTPUTS GERADOS (GRANDES OU REPETITIVOS)
+# ==========================================
+# Arquivos de imagem gerados (podem ser reproduzidos rodando os scripts)
+analises_R/outputs/**/*.png
+analises_R/outputs_mbva/**/*.png
+analises_R/outputs_mml/**/*.png
+analises_R/outputs_mb/**/*.png
+# Arquivos de modelo salvos (RDS, RData) - pesados e reproduzíveis
+*.RData
+*.rds
+*.RDS
+
+# ==========================================
+# ARQUIVOS DE SISTEMA E AMBIENTE R
+# ==========================================
+.Rproj.user
+.Rhistory
+.Rapp.history
+.Renvironment
+*.Rcheck/
+*.tar.gz
+
+# ==========================================
+# ARQUIVOS DE EDITOR E SISTEMA OPERACIONAL
+# ==========================================
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+*~
+
+# ==========================================
+# PASTAS DE BACKUP
+# ==========================================
+backups/
+outputs_antigos/

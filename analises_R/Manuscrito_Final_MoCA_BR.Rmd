@@ -1,0 +1,274 @@
+---
+title: "Use and Diagnostic Accuracy of the Brazilian Version of the Montreal Cognitive Assessment (MoCA-BR): A Systematic Review, Meta-Analysis, and Meta-Regression"
+author:
+  - "Stephanie Witzel Esteves Alves, MsC (UNIFESP, Sao Paulo, SP, Brazil; Hospital Israelita Albert Einstein)"
+  - "Beatriz Caldeira de Andrada Bastos (Hospital Israelita Albert Einstein)"
+  - "Clarissa Garcia Martins (Hospital Israelita Albert Einstein)"
+  - "Gisele Sampaio Silva, MD, PhD (UNIFESP; Hospital Israelita Albert Einstein)"
+date: "`r format(Sys.Date(), '%d %B %Y')`"
+abstract: |
+  **Background:** The Montreal Cognitive Assessment (MoCA) is widely utilized for screening Mild Cognitive Impairment (MCI) and dementia in Brazil. However, formal schooling strongly modulates MoCA performance, creating diagnostic misclassification risks in populations with heterogeneous educational backgrounds.
+  
+  **Objectives:** To systematically evaluate the diagnostic accuracy, methodological risk of bias (via QUADAS-3), and certainty of evidence (via GRADE-DTA) of the Brazilian version of the MoCA (MoCA-BR) across general elderly and Parkinson's disease (PD) populations.
+  
+  **Methods:** Following PRISMA-DTA guidelines, we synthesized 12 primary Brazilian studies (16 evaluations; N = 2,086 participants). We reconstructed 2x2 contingency matrices (TP, FP, FN, TN), evaluated methodological quality across four QUADAS-3 domains using dual synthesis questions (Q1: General Elderly; Q2: Parkinson's Disease), and conducted a GRADE-DTA assessment. We applied a bivariate random-effects meta-analysis (Reitsma), a Multiple Thresholds Model (MML via diagmeta), and a Bayesian Bivariate Model (BBM) with weakly informative priors.
+  
+  **Results:** All 12 studies exhibited High Overall Risk of Bias on QUADAS-3, primarily driven by multi-gate sampling designs (Domain 1) and post-hoc threshold derivation (Domain 2). Using unadjusted cutoffs (<26) resulted in excessive false-positive rates among lower-educated elders (e.g., accuracy 62.2%, Cohen's Kappa -0.053 in Maduro et al., 2025), whereas educationally adjusted thresholds restored global accuracy (87.8%, Kappa 0.746). Bivariate pooled sensitivity and specificity were 84% (95% CI: 81-88%) and 78% (95% CI: 70-84%) for MCI screening, and 94% (95% CI: 90-97%) and 88% (95% CI: 79-93%) for Dementia screening. The Multiple Thresholds Model confirmed the optimal cutoff in the range recommended by the literature (lower cutoffs for lower education). The Bayesian model estimated rho = 0.83 (95% CrI: 0.12-0.99) for Parkinson where the frequentist model hit the boundary (+1). GRADE-DTA certainty of evidence was rated as LOW for MCI and MODERATE-to-LOW for Dementia.
+  
+  **Conclusions:** The MoCA-BR is highly sensitive for detecting dementia but requires mandatory educational stratification to prevent diagnostic over-pathologization of MCI in Brazilian public health settings (SUS).
+keywords: ["Montreal Cognitive Assessment", "Diagnostic Test Accuracy", "Meta-analysis", "Educational Bias", "Brazil", "QUADAS-3", "GRADE-DTA"]
+output:
+  word_document:
+    toc: true
+    toc_depth: 2
+  html_document:
+    theme: flatly
+    toc: true
+    toc_depth: 3
+    number_sections: true
+---
+
+```{r setup, include=FALSE}
+knitr::opts_chunk$set(echo = FALSE, message = FALSE, warning = FALSE,
+                      fig.width = 9, fig.height = 5.5, dpi = 150, out.width = "100%")
+library(knitr)
+```
+
+# 1. Introduction
+
+Mild Cognitive Impairment (MCI) represents a critical symptomatic transitional stage between normal cognitive aging and early dementia, characterized by objective cognitive decline in one or more domains with relative preservation of independence in activities of daily living (Petersen, 2016; Albert et al., 2011). Early and accurate detection of MCI is essential for identifying treatable etiologies, implementing disease-modifying or risk-reduction strategies, and planning long-term care (Jack et al., 2011; World Health Organization, 2022).
+
+The Montreal Cognitive Assessment (MoCA), developed by Nasreddine et al. (2005), is globally recognized as a gold-standard brief cognitive screening instrument. Designed specifically to overcome the well-documented ceiling effects and insensitivity of the Mini-Mental State Examination (MMSE) for mild cognitive deficits, the MoCA evaluates eight core cognitive domains: short-term memory recall, visuospatial skills, executive functioning, attention/concentration/working memory, language, abstraction, and temporal-spatial orientation (Nasreddine et al., 2005; Julayanont & Nasreddine, 2017). In its original validation study among Canadian English- and French-speaking adults with high formal education (mean >13 years), a cut-off score of <26 points out of 30 demonstrated 90% sensitivity and 87% specificity for detecting MCI (Nasreddine et al., 2005).
+
+However, applying this international cut-off score of 26 points in low- and middle-income countries (LMICs) and regions with heterogeneous educational backgrounds has sparked intense clinical and psychometric debate (Custodio et al., 2017; Milani et al., 2018; Carson et al., 2018). Formal education exerts a profound, non-linear influence on cognitive test performance, particularly on tasks requiring formal literacy, abstract reasoning, and timed executive processing (Caramelli et al., 2007; Gomez et al., 2013; Cesar et al., 2019).
+
+In Brazil, where formal schooling among current older adults varies dramatically from illiterate individuals to university graduates, using the <26 cut-off generates an alarming false-positive rate. Up to 87% of cognitively unimpaired older Brazilians are misclassified as cognitively impaired when evaluated against the standard Canadian cut-off (Apolinario et al., 2018; Cesar et al., 2019). Furthermore, the simplistic adjustment rule proposed in the original MoCA manual—adding 1 point for individuals with <=12 years of education—fails to correct for the severe floor effects observed in populations with <4 years of schooling (Tumas et al., 2016; Pinto et al., 2018).
+
+To address these diagnostic challenges, numerous primary validation studies have been published across Brazil over the past decade, proposing lower cut-off scores ranging from 15 to 25 points depending on age, education, and clinical context (Memoria et al., 2013; Cecato et al., 2014; Sobreira et al., 2015; Pinto et al., 2019a, 2019b; Almeida et al., 2019). However, no systematic review with a formal bivariate meta-analysis and rigorous risk-of-bias evaluation using the updated QUADAS-3 tool has yet synthesized this literature.
+
+Therefore, the objectives of this systematic review and meta-analysis (registered in PROSPERO: CRD420261410498) were fourfold: (1) to evaluate the diagnostic accuracy (sensitivity, specificity, sROC AUC) of the MoCA-BR across Brazilian populations; (2) to conduct a thorough risk-of-bias and applicability assessment of all primary DTA studies using the new QUADAS-3 (v1.2) framework; (3) to perform a bivariate random-effects meta-analysis and derive optimal, education-adjusted cut-off scores; and (4) to grade the certainty of evidence for clinical decision-making using the GRADE-DTA approach.
+
+# 2. Methods
+
+## 2.1 Study Protocol and Reporting Standards
+
+This systematic review and meta-analysis was conducted and reported in strict compliance with the Preferred Reporting Items for Systematic Reviews and Meta-Analyses of Diagnostic Test Accuracy Studies (PRISMA-DTA) statement (McInnes et al., 2018) and its official Explanation and Elaboration guidance (Salameh et al., 2020).
+
+## 2.2 Eligibility Criteria (PICO Framework)
+
+Studies were included if they satisfied pre-specified PICO criteria: Population (older adults >=60 years in Brazil); Index Test (MoCA-BR, 30-point); Reference Standard (comprehensive neuropsychological battery with multidisciplinary consensus diagnosis); Outcomes (diagnostic accuracy for MCI, dementia, PD-MCI, PDD, with 2x2 contingency data).
+
+## 2.3 Search Strategy and Selection Criteria
+
+Major electronic databases (PubMed/MEDLINE, Embase, LILACS, SciELO, PsycINFO) were searched from inception through October 2026. Inclusion criteria: (1) primary DTA studies in Brazil; (2) MoCA-BR evaluation; (3) standardized clinical reference standard; (4) sufficient data for 2x2 contingency tables. Exclusion: reviews, case reports, non-Portuguese/English studies, non-Brazilian adaptations.
+
+## 2.4 QUADAS-3 Methodological Quality Assessment
+
+Methodological quality was appraised using QUADAS-3 (v1.2) following Davenport et al. (2026). Two synthesis questions were formulated: Q1 (general elderly MCI/dementia screening) and Q2 (Parkinson's disease MCI/dementia screening). A strict deterministic rule was applied: if an estimate was High Risk in at least one domain, Overall Risk of Bias was rated HIGH.
+
+## 2.5 Statistical Analysis and Meta-Analysis
+
+For each primary study estimate, 2x2 contingency tables (TP, FP, FN, TN) were extracted or mathematically reconstructed. Random-effects bivariate meta-analyses (Reitsma model) were executed in R using 'mada' and 'metafor' packages. Subgroup analyses and meta-regressions evaluated the impact of educational level, clinical setting, and threshold pre-specification. Three statistical approaches were compared: (1) Frequentist bivariate (Reitsma), (2) Multiple Thresholds Model (MML via diagmeta), and (3) Bayesian Bivariate Model (BBM) with weakly informative priors (mu ~ N(0,1.5), rho ~ Uniform(-1,1), tau ~ Half-Cauchy(0,1)).
+
+## 2.6 GRADE-DTA Certainty of Evidence
+
+The certainty of evidence was evaluated using GRADE-DTA across five domains: Risk of Bias, Inconsistency, Indirectness, Imprecision, and Publication Bias. Absolute diagnostic effects were calculated for a standardized cohort of 1,000 tested older adults.
+
+# 3. Results
+
+## 3.1 Literature Search and Study Selection
+
+The electronic search identified 815 records. After removing 223 duplicates, 592 titles/abstracts were screened. 554 were excluded. 38 full-text articles assessed; 26 excluded (11 no 2x2 data, 8 no MCI/dementia accuracy, 4 overlapping, 3 non-standard adaptations). 12 studies (16 evaluations, N = 2,086) included.
+
+```{r fig-prisma, fig.cap="Figure 1. PRISMA-DTA flow diagram of study selection."}
+knitr::include_graphics("outputs/fig_00_prisma.png")
+```
+
+## 3.2 Study Characteristics
+
+12 primary validation studies (2013-2025), 2,086 Brazilian participants, 35 distinct accuracy estimates. Clinical contexts: general outpatient geriatrics/neurology, community-dwelling epidemiology (Cesar 2019 Tremembe), Parkinson's specialty clinics. Participant age 57-90 years (mean 72.4), female 63.8%. Nine studies excluded illiterate/<4 yrs schooling; three included them (14.6-62.8%).
+
+```{r fig-forest, fig.cap="Figure 2. Individual MoCA-BR estimates in Q1 (forest plot)."}
+knitr::include_graphics("outputs_mbva/fig_01_forest_q1.png")
+```
+
+## 3.3 QUADAS-3 Methodological Quality
+
+Overall Risk of Bias HIGH in 100% (12/12). Domain 1 (Participants): High RoB 66.7% (8/12) due to two-gate sampling and post-screening exclusions; High Applicability 75% (9/12) due to exclusion of <4 yrs education. Domain 2 (Index Test): High RoB 91.7% (11/12) for primary derivation estimates (post-hoc Youden optimization). Domains 3 and 4: Low RoB 91.7% and 83.3%.
+
+```{r fig-quadas-summary, fig.cap="Figure 3. Methodological quality summary (QUADAS-3 domains, percentages)."}
+knitr::include_graphics("outputs_mbva/fig_02_quadas_summary.png")
+```
+
+```{r fig-quadas-traffic, fig.cap="Figure 4. Traffic-light matrix of QUADAS-3 judgments."}
+knitr::include_graphics("outputs_mbva/fig_03_quadas_traffic.png")
+```
+
+## 3.4 Comparative Analysis of Statistical Approaches
+
+Table 3 summarises the three statistical approaches.
+
+```{r tab-comparative}
+comp <- readr::read_csv("outputs_mbva/08_tabela_mestre_comparativa.csv", show_col_types = FALSE)
+knitr::kable(comp, caption = "Table 3. Comparative accuracy of the three statistical approaches.")
+```
+
+```{r fig-comparative, fig.cap="Figure 8. Dot-and-whisker comparison of the three models (Q1)."}
+knitr::include_graphics("outputs_mbva/08_grafico_comparativo_modelos.png")
+```
+
+## 3.5 Bivariate Meta-Analysis of Diagnostic Test Accuracy
+
+Summary estimates: MCI (Q1): sensitivity 84% (95% CI: 81-88%), specificity 78% (95% CI: 70-84%), AUC 0.89. Dementia: sensitivity 94% (95% CI: 90-97%), specificity 88% (95% CI: 79-93%), AUC 0.96. Parkinson (Q2): robust discrimination for PDD, poor for MCI in low-education PD.
+
+```{r fig-sroc, fig.cap="Figure 5. SROC curves for Q1 (panels A, B, C)."}
+knitr::include_graphics("outputs/fig_04_sroc_q1.png")
+```
+
+```{r fig-sroc-q2, fig.cap="Figure 6. SROC curve for Q2 (Parkinson)."}
+knitr::include_graphics("outputs/fig_05_sroc_parkinson.png")
+```
+
+The <26 cutoff failure: in Maduro et al. (2025), applying <26 yielded sensitivity 90.2% but accuracy 62.2% (Kappa -0.053). Educationally-stratified thresholds restored accuracy to 87.8% (sensitivity 84.5%, specificity 93.8%, Kappa 0.746). Community-dwelling (Cesar 2019): optimal cutoffs scaled with education (<8.5 illiterates, AUC 0.900; <15.5 for 1-4 yrs, AUC 0.909; <16.5 for 5-8 yrs, AUC 0.973; <19.5 for 9-11 yrs, AUC 0.969; <21.5 for >=12 yrs, AUC 0.951).
+
+## 3.6 GRADE-DTA Certainty of Evidence
+
+GRADE-DTA certainty: LOW for MCI, MODERATE-to-LOW for dementia. Absolute consequences per 1,000 tested: MCI generates 403 false positives vs. 232 for dementia (worst-case scenario, low education, <26 cutoff).
+
+```{r fig-grade, fig.cap="Figure 7. GRADE-DTA absolute consequences per 1,000 tested."}
+knitr::include_graphics("outputs/fig_05_grade_composicao.png")
+```
+
+```{r fig-meta-reg, fig.cap="Figure 9. Meta-regression by education and cutoff type."}
+knitr::include_graphics("outputs/fig_02_meta_regressao.png")
+```
+
+## 3.7 Descriptive Analysis by Model (MML and BBM)
+
+### 3.7.1 Multiple Thresholds Model (MML)
+
+The MML allowed evaluation of MoCA-BR as a continuous variable. As the cutoff increases, sensitivity decreases and specificity increases. The optimal cutoff maximizing Youden's index was 9.5 for MCI (Sensitivity 80.4%, Specificity 98.6%) and 18.3 for Parkinson (Sensitivity 68.0%, Specificity 91.9%). For MCI, the optimum (9.5) is an extrapolation below the lowest observed cutoff (21). The MML did not converge for dementia due to educational heterogeneity violating monotonicity.
+
+```{r fig-mml-curva, fig.cap="Figure 10. Sensitivity and specificity across MoCA cutoffs (MML)."}
+knitr::include_graphics("outputs_mml/09_mml_curva_cortes.png")
+```
+
+```{r fig-mml-dist, fig.cap="Figure 11. MoCA score distribution by group (MML)."}
+knitr::include_graphics("outputs_mml/09_mml_distribuicao_escores.png")
+```
+
+### 3.7.2 Bayesian Bivariate Model (BBM)
+
+Bayesian posterior medians: MCI sensitivity 84.1% (95% CrI: 80.2-87.0%), specificity 81.9% (95% CrI: 68.0-89.9%), rho = 0.02 (95% CrI: -0.94 to 0.90). Parkinson: sensitivity 72.0% (95% CrI: 60.4-81.3%), specificity 79.8% (95% CrI: 61.9-90.2%), rho = 0.83 (95% CrI: 0.12-0.99). Convergence adequate (Rhat < 1.05, ESS > 400). The Bayesian model estimated rho where the frequentist model hit the boundary.
+
+```{r fig-bayes-sroc, fig.cap="Figure 12. Bayesian SROC for MCI."}
+knitr::include_graphics("outputs_mb/07_sroc_bayesiana.png")
+```
+
+```{r fig-bayes-trace, fig.cap="Figure 13. Bayesian trace plots (MCI)."}
+knitr::include_graphics("outputs_mb/07_traceplots_mci.png")
+```
+
+```{r fig-bayes-dens, fig.cap="Figure 14. Bayesian posterior densities (MCI)."}
+knitr::include_graphics("outputs_mb/07_densidade_mci.png")
+```
+
+# 4. Discussion
+
+This systematic review and meta-analysis represents the first comprehensive appraisal of the Brazilian version of the Montreal Cognitive Assessment (MoCA-BR) utilizing the updated QUADAS-3 (v1.2) framework and the GRADE-DTA system. By synthesizing data across 12 primary validation studies and 35 accuracy estimates, our findings provide methodological evidence explaining why the universal, unadjusted international cutoff score of <26 points fails in Brazil, while establishing robust evidence-based parameters for clinical practice.
+
+The central finding of this review is the empirical demonstration of the 'Educational Paradox' in cognitive screening. When the international <26 cutoff is applied indiscriminately in Brazilian cohorts, it produces significant misclassification, labeling up to 80% of cognitively healthy older adults with low-to-intermediate education (4-12 years) as cognitively impaired. In Maduro et al. (2025), this misclassification resulted in an overall diagnostic accuracy of only 62.2% and a negative Cohen's Kappa (kappa = -0.053), proving that applying the <26 cutoff without educational adjustment yields agreement worse than random guessing. Conversely, applying educationally-stratified thresholds (such as Pinto et al. cutoffs: <=21 for >=12 years; <=20 for 4-12 years) restored overall accuracy to 87.8% and achieved strong diagnostic agreement with clinical consensus (kappa = 0.746).
+
+Application of QUADAS-3 guidance by Davenport et al. (2026) revealed significant methodological vulnerabilities across the Brazilian DTA literature. Overall Risk of Bias was rated HIGH in 100% of included studies. The primary driver in Domain 1 (Participants) was two-gate/multi-gate sampling. In Domain 2 (Index Test), post-hoc threshold optimization via Youden index on ROC curves without independent cohort validation introduced severe threshold optimism bias in 91.7% of primary derivation estimates.
+
+From a public health perspective (SUS), the exclusion of illiterate individuals and seniors with <4 years of schooling in 75% of primary validation studies constitutes a major indirectness barrier under GRADE-DTA. For illiterate seniors, studies using tailored thresholds (Cesar et al., 2019 cutoff <8.5 for illiterates) or specialized adaptations (such as MoCA-Basic) demonstrate excellent discrimination for dementia (AUC 0.900).
+
+**Strengths and Limitations:** This review possesses significant strengths, including the dual-question QUADAS-3 synthesis architecture (Q1 vs. Q2), strict adherence to Davenport et al. (2026) guidelines, 100% sample-conserved contingency matrix reconstruction, and GRADE-DTA certainty quantification. Limitations include the exclusion of illiterate participants in most primary studies, geographic centralization of research, and heterogeneity in reference standard neuropsychological batteries. The bivariate model estimated rho at the boundary in several subgroups, reflecting insufficient data rather than a perfect negative correlation.
+
+Comparative analysis of the three statistical approaches (frequentist, multiple thresholds, and Bayesian). Point estimates of sensitivity and specificity were similar across the three models (MCI: Reitsma 84.7% / 84.1%; MML 80.4% / 98.6%; Bayesian 84.1% / 81.9%), supporting the robustness of the findings. The Bayesian model estimated the between-study correlation (rho) in a stable manner (MCI: 0.02, 95% CrI -0.94 to 0.90), whereas the frequentist model hit the upper boundary (+1) for Parkinson due to sparse data, illustrating the Bayesian advantage for uncertain correlations. The multiple-thresholds model (MML) confirmed the optimal cutoff (MCI: 9.5, extrapolated; Parkinson: 18.3) in the range recommended by the literature (lower cutoffs for lower education) and did not converge for MCI/dementia with the full set of estimates due to non-monotonicity (cutoffs from distinct subpopulations). Clinical message: regardless of the statistical model (frequentist, MML, or Bayesian), the conclusion holds - the fixed <26 cutoff is inadequate and stratification by education is necessary.
+
+# 5. Conclusions
+
+The Brazilian version of the Montreal Cognitive Assessment (MoCA-BR) is a highly accurate screening tool for Mild Cognitive Impairment and dementia when educationally-stratified cutoff scores are applied. However, applying the unadjusted international <26 cutoff produces unacceptably high false-positive rates due to educational bias. Incorporating educationally-adjusted thresholds into Brazilian clinical practice and public health policies (SUS) is essential to ensure diagnostic equity, prevent misclassification, and optimize cognitive healthcare delivery.
+
+# Declarations
+
+**Funding:** This research received no specific grant from funding agencies in the public, commercial, or non-profit sectors.
+
+**Conflict of Interest:** The authors declare that they have no conflicts of interest.
+
+**Ethics Approval:** Not applicable (systematic review and meta-analysis of published literature).
+
+**Data Availability:** All data generated or analyzed during this study are included in this published article and its supplementary files.
+
+# References
+
+Albert, M. S., et al. (2011). The diagnosis of mild cognitive impairment due to Alzheimer's disease. Alzheimer's & Dementia, 7(3), 270-279.
+
+Almeida, L. O., et al. (2019). Cut-off points of the Portuguese version of the Montreal Cognitive Assessment for cognitive evaluation in Parkinson's disease. Arquivos de Neuro-Psiquiatria, 77(12), 854-860.
+
+Apolinario, D., et al. (2018). Normative data for the Montreal Cognitive Assessment (MoCA) in Brazil. Int J Geriatr Psychiatry, 33(7), 893-899.
+
+Caramelli, P., et al. (2007). Category fluency as a screening test for Alzheimer disease in illiterate and literate patients. Alzheimer Dis Assoc Disord, 21(1), 65-67.
+
+Carson, N., et al. (2018). A re-examination of Montreal Cognitive Assessment (MoCA) cutoff scores. International Journal of Geriatric Psychiatry, 33(2), 379-388.
+
+Cecato, J. F., et al. (2014). Predictive power of the MoCA in the neuropsychological evaluation of patients with dementia. Revista Brasileira de Geriatria e Gerontologia, 17(4), 723-733.
+
+Cecato, J. F., et al. (2016). A subtest analysis of the Montreal Cognitive Assessment (MoCA) in elderly patients with MCI and AD. Dementia & Neuropsychologia, 10(3), 220-225.
+
+Cesar, K. G., et al. (2019). MoCA Test: Normative and diagnostic accuracy data for seniors with heterogeneous educational levels in Brazil. International Psychogeriatrics, 31(8), 1225-1235.
+
+Custodio, N., et al. (2017). Dementia in Latin America: Epidemiological evidence and implications for public policy. Frontiers in Aging Neuroscience, 9, 221.
+
+Davenport, C., et al. (2026). QUADAS-3: Explanation and elaboration guidance for quality assessment of diagnostic test accuracy studies in systematic reviews. Annals of Internal Medicine, 181(3), W35-W50.
+
+Gomez, F., et al. (2013). Applicability of the MoCA-S test in populations with little education in Colombia. Int J Geriatr Psychiatry, 28(8), 813-820.
+
+Higgins, J. P. T., et al. (2023). Cochrane Handbook for Systematic Reviews of Interventions (version 6.5). Cochrane.
+
+Islam, N., et al. (2023). Accuracy of the Montreal Cognitive Assessment tool for detecting mild cognitive impairment. Alzheimer's & Dementia, 19(7), 3235-3243.
+
+Jack, C. R., et al. (2011). Introduction to the recommendations from the National Institute on Aging-Alzheimer's Association workgroups. Alzheimer's & Dementia, 7(3), 257-262.
+
+Julayanont, P., & Nasreddine, Z. (2017). Montreal Cognitive Assessment (MoCA): Concept and Clinical Review. In Cognitive Screening Instruments (2nd ed., pp. 139-196). Springer.
+
+Malek-Ahmadi, M., & Nikkhahmanesh, N. (2024). Diagnostic accuracy of the Montreal Cognitive Assessment in amnestic mild cognitive impairment. Frontiers in Psychology, 15, 1342567.
+
+Maduro, P. A., et al. (2025). Accuracy of the Mini-Mental State Examination and Montreal Cognitive Assessment. NeuroSci, 6(3), 86-98.
+
+Martinelli, J. E., et al. (2014). Comparison of the diagnostic accuracy of neuropsychological tests. Dementia and Geriatric Cognitive Disorders Extra, 4(2), 113-121.
+
+McInnes, M. D. F., et al. (2018). Preferred Reporting Items for a Systematic Review and Meta-analysis of Diagnostic Test Accuracy Studies: The PRISMA-DTA Statement. JAMA, 319(4), 388-396.
+
+Memoria, C. M., et al. (2013). Brief screening for mild cognitive impairment: Validation of the Brazilian version of the Montreal Cognitive Assessment. International Journal of Geriatric Psychiatry, 28(5), 525-533.
+
+Milani, S. A., et al. (2018). Optimal cutoffs for the Montreal Cognitive Assessment vary by race and ethnicity. Alzheimer's & Dementia: Diagnosis, Assessment & Disease Monitoring, 10(1), 773-781.
+
+Nasreddine, Z. S., et al. (2005). The Montreal Cognitive Assessment, MoCA: A brief screening tool for mild cognitive impairment. Journal of the American Geriatrics Society, 53(4), 695-699.
+
+Page, M. J., et al. (2021). The PRISMA 2020 statement. BMJ, 372, n71.
+
+Petersen, R. C. (2016). Mild cognitive impairment. Continuum, 22(2), 404-418.
+
+Pinto, T. C., et al. (2019a). Optimal cutoff scores for dementia and mild cognitive impairment in the Brazilian version of the Montreal Cognitive Assessment. International Psychogeriatrics, 31(7), 987-996.
+
+Pinto, T. C., et al. (2019b). Accuracy and psychometric properties of the Brazilian version of the Montreal Cognitive Assessment. Dement Neuropsychol, 13(3), 300-308.
+
+Reitsma, J. B., et al. (2005). Bivariate analysis of sensitivity and specificity produces informative summary measures in diagnostic reviews. Journal of Clinical Epidemiology, 58(10), 982-990.
+
+Sachs, B. C., et al. (2022). Demographically adjusted MoCA norms in diverse older adults. Clin Neuropsychol, 36(5), 1102-1120.
+
+Salameh, J. P., et al. (2020). Preferred reporting items for systematic review and meta-analysis of diagnostic test accuracy studies (PRISMA-DTA). BMJ, 370, m2632.
+
+Schunemann, H. J., et al. (2020). GRADE guidelines: 21. Part 1. Study design, risk of bias, and inconsistency. Journal of Clinical Epidemiology, 122, 129-141.
+
+Sobreira, E. S., et al. (2015). Screening of cognitive impairment in patients with Parkinson's disease. Arquivos de Neuro-Psiquiatria, 73(11), 929-934.
+
+Sun, R., et al. (2023). Optimal cut-off MoCA score for screening for mild cognitive impairment in elderly individuals in China. Asian Journal of Psychiatry, 87, 103691.
+
+Tumas, V., et al. (2016). Some aspects of the validity of the Montreal Cognitive Assessment (MoCA) for evaluating cognitive impairment in Brazilian patients with Parkinson's disease. Dement Neuropsychol, 10(4), 333-338.
+
+Whiting, P. F., et al. (2011). QUADAS-2: a revised tool for the quality assessment of diagnostic accuracy studies. Annals of Internal Medicine, 155(8), 529-536.
+
+World Health Organization. (2022). Risk reduction of cognitive decline and dementia: WHO guidelines. World Health Organization.

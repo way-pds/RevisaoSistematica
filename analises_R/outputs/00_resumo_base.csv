@@ -1,0 +1,15 @@
+﻿"questao","condicao","educ_cat","tipo_corte_grupo","elegivel_bivariado","n_estimativas"
+"Q1 (Idosos gerais)","MCI","Excluiu <4 anos","Fixo <26",TRUE,2
+"Q1 (Idosos gerais)","MCI","Incluiu <4 anos/analfabetos","Derivado post-hoc",TRUE,1
+"Q1 (Idosos gerais)","MCI","Excluiu <4 anos","Derivado post-hoc",TRUE,2
+"Q1 (Idosos gerais)","MCI","Excluiu <4 anos","Estratificado por escolaridade",TRUE,3
+"Q1 (Idosos gerais)","Demência","Incluiu <4 anos/analfabetos","Derivado post-hoc",TRUE,1
+"Q1 (Idosos gerais)","Demência","Excluiu <4 anos","Derivado post-hoc",TRUE,3
+"Q1 (Idosos gerais)","Demência","Incluiu <4 anos/analfabetos","Estratificado por escolaridade",TRUE,2
+"Q1 (Idosos gerais)","Demência","Excluiu <4 anos","Estratificado por escolaridade",TRUE,5
+"Q1 (Idosos gerais)","Misto (MCI + DA)","Excluiu <4 anos","Estratificado por escolaridade",TRUE,2
+"Q2 (Parkinson)","Parkinson","Incluiu <4 anos/analfabetos","Fixo <26",TRUE,1
+"Q2 (Parkinson)","Parkinson","Nao reportado/ambiguo","Fixo <26",FALSE,1
+"Q2 (Parkinson)","Parkinson","Incluiu <4 anos/analfabetos","Derivado post-hoc",TRUE,3
+"Q2 (Parkinson)","Parkinson","Excluiu <4 anos","Derivado post-hoc",TRUE,4
+"Q2 (Parkinson)","Parkinson","Nao reportado/ambiguo","Derivado post-hoc",TRUE,1

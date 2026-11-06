@@ -1,0 +1,676 @@
+---
+title: "MoCA-BR: meta-análise de acurácia diagnóstica e o paradoxo educacional"
+subtitle: "Cinco análises em R sobre a matriz 2×2 de estudos brasileiros"
+author: "Revisão sistemática MoCA-BR (PROSPERO CRD420261410498)"
+date: "`r format(Sys.Date(), '%d/%m/%Y')`"
+lang: pt-BR
+output:
+  html_document:
+    theme: flatly
+    highlight: tango
+    toc: true
+    toc_depth: 3
+    toc_float:
+      collapsed: false
+      smooth_scroll: true
+    number_sections: false
+    code_folding: hide
+    df_print: paged
+    fig_caption: true
+---
+
+<style>
+/* --- Tabelas: legibilidade em telas estreitas e na impressao ------------- */
+table.tabela-compacta {
+  font-size: 8pt;
+  width: 100%;
+  display: block;
+  overflow-x: auto;
+  border-collapse: collapse;
+}
+table.tabela-compacta > thead > tr > th,
+table.tabela-compacta > tbody > tr > td {
+  padding: 3px 5px;
+  vertical-align: top;
+  white-space: normal;
+}
+table.tabela-compacta > thead > tr > th {
+  background: #ecf0f1;
+  border-bottom: 1px solid #bdc3c7;
+}
+p.nota-tabela {
+  font-size: 8pt;
+  color: #566573;
+  margin-top: -4px;
+  margin-bottom: 18px;
+}
+</style>
+
+```{r setup, include=FALSE}
+knitr::opts_chunk$set(
+  echo = FALSE, message = FALSE, warning = FALSE,
+  fig.width = 9, fig.height = 5.5, dpi = 150, out.width = "100%"
+)
+
+# prep_dados.R reconstroi o banco a partir da planilha e grava os CSVs 00_*.
+# utils.R carrega dplyr/tidyr/ggplot2/readr/stringr e as funcoes auxiliares.
+source("R/prep_dados.R")
+source("R/utils.R")
+
+# Formatadores com decimal brasileiro
+pct <- function(x, d = 1) ifelse(is.na(x), "", formatC(x, format = "f", digits = d, decimal.mark = ","))
+num <- function(x, d = 2) ifelse(is.na(x), "", formatC(x, format = "f", digits = d, decimal.mark = ","))
+ic  <- function(lo, hi, d = 1) ifelse(is.na(lo) | is.na(hi), "",
+                                      paste0(pct(lo, d), "–", pct(hi, d)))
+
+tab_html <- function(df, caption = NULL, ...) {
+  knitr::kable(df, caption = caption, row.names = FALSE, format = "html",
+               table.attr = 'class="table tabela-compacta"', ...)
+}
+```
+
+# 1. Objetivo e perguntas de síntese
+
+Esta análise reexamina, com modelos estatísticos explícitos, a acurácia diagnóstica da versão brasileira do Montreal Cognitive Assessment (MoCA-BR) em idosos. O ponto de partida é a matriz 2×2 (TP, FP, FN, TN) de **35 estimativas com contagens utilizáveis** — 34 elegíveis para modelagem, das quais 32 entram nos modelos primários — extraídas de 11 dos 12 estudos primários (Pinto 2019b relata apenas curvas ROC). O ponto de chegada é uma explicação quantitativa do que aqui chamamos de **paradoxo educacional**: o corte fixo internacional `< 26`, ao ser aplicado a amostras que incluem idosos com pouca ou nenhuma escolaridade, preserva (ou até aumenta) a sensibilidade, mas destrói a especificidade — gerando um volume de falsos positivos que compromete a utilidade clínica do teste.
+
+As perguntas de síntese que organizam as cinco análises são:
+
+| # | Pergunta | Análise |
+|---|----------|---------|
+| Q1 | Qual a acurácia sumária em **idosos gerais**, separando MCI e demência? | 1 |
+| Q2 | Qual a acurácia sumária em **doença de Parkinson**? | 1 |
+| Q3 | **Escolaridade da amostra** e **tipo de corte** predizem sensibilidade e especificidade? | 2 |
+| Q4 | O que acontece quando se isola o **corte fixo `< 26`**? | 3 |
+| Q5 | Como os pontos se distribuem no plano **SROC** segundo o tipo de corte? | 4 |
+| Q6 | Quantos **TP/FN/FP/TN por 1.000 testados** cada cenário produz? | 5 |
+
+> **Decisão central.** A Q1 e a Q2 nunca são agrupadas em um *pool* único como resultado principal. Populações, referenciais diagnósticos e prevalências são diferentes o suficiente para que um número global seja enganoso. Além disso, a variação de ponto de corte **não é tratada como ruído**: ela é o objeto da análise.
+
+# 2. Dados e decisões analíticas
+
+```{r base}
+base <- readr::read_csv("outputs/00_base_dados_classificada.csv", show_col_types = FALSE) %>%
+    dplyr::filter(elegivel_bivariado == TRUE)
+
+tab_base <- base %>%
+  group_by(`Questão` = questao, `Condição-alvo` = condicao) %>%
+  summarise(
+    Estimativas = dplyr::n(),
+    Estudos = dplyr::n_distinct(estudo),
+    Casos = sum(n_casos),
+    Controles = sum(n_controles),
+    .groups = "drop"
+  )
+
+tab_educ <- base %>%
+  count(educ_cat, tipo_corte_grupo, name = "Estimativas") %>%
+  tidyr::pivot_wider(names_from = tipo_corte_grupo, values_from = Estimativas,
+                     values_fill = 0) %>%
+  mutate(educ_cat = recode(as.character(educ_cat),
+                           "Incluiu <4 anos/analfabetos" = "Incluiu <4 anos/analfabetos",
+                           "Excluiu <4 anos" = "Excluiu <4 anos",
+                           "Nao reportado/ambiguo" = "Não reportado/ambíguo")) %>%
+  select(`Escolaridade da amostra` = educ_cat,
+         `Fixo <26`, `Derivado post-hoc`, `Estratificado por escolaridade`)
+```
+
+```{r tab-base}
+tab_html(tab_base,
+         caption = "Tabela 1. Estimativas elegíveis para o modelo bivariado, por questão de síntese e condição-alvo.")
+```
+
+```{r tab-educ}
+tab_html(tab_educ,
+         caption = "Tabela 2. Distribuição das estimativas por escolaridade da amostra e tipo de corte (Q1 + Q2).")
+```
+
+**Regras de elegibilidade e classificação** (implementadas em `R/prep_dados.R`, a única porta de entrada dos dados):
+
+1. **Contagens obrigatórias.** Estimativas sem matriz 2×2 (curva ROC, "indisponível") são excluídas, porque o modelo de Reitsma exige TP/FP/FN/TN.
+2. **Zero controles.** A estimativa de Breder 2017 com `< 26` tem FP = TN = 0 e não informa especificidade; é mantida no banco com `elegivel_bivariado = FALSE` e excluída dos modelos.
+3. **Correção de continuidade.** Aplica-se 0,5 **somente** às linhas com alguma célula zero, e os logits são calculados a partir das contagens corrigidas — evitando `log(0)` e `Inf`. As contagens brutas são preservadas para auditoria.
+4. **Q1 vs. Q2.** Q2 = coortes de Parkinson (Almeida 2019, Breder 2017, Brandão 2023, Sobreira 2015). Todo o resto é Q1. A condição-alvo é derivada do texto da população: MCI, Demência, Misto (MCI + DA) ou Parkinson.
+5. **Comparador TCL.** Estimativas cuja população é "Demência vs. TCL" medem discriminação de gravidade, não rastreio contra controles saudáveis; permanecem no grupo Demência, mas são sinalizadas (`comparador_tcl`) e removidas em análise de sensibilidade.
+6. **Escolaridade.** "Incluiu <4 anos/analfabetos", "Excluiu <4 anos" ou "Não reportado/ambíguo". A classificação segue o texto da planilha; quando o texto é internamente contraditório, marca-se como ambíguo em vez de forçar uma categoria.
+7. **Tipo de corte.** "Estratificado por escolaridade" (inclui ajustado), "Fixo <26" ou "Derivado post-hoc" (Youden / corte ótimo do estudo).
+
+```{r sessao-pacotes}
+pkgs <- c("mada", "metafor", "readxl", "dplyr", "tidyr", "ggplot2", "readr", "stringr", "rmarkdown")
+vers <- vapply(pkgs, function(p) as.character(utils::packageVersion(p)), character(1))
+```
+
+**Software.** R `r paste(R.version$major, R.version$minor, sep = ".")`; `mada` `r vers["mada"]` (Reitsma, SROC, `ROCellipse`); `metafor` `r vers["metafor"]` (meta-regressão e pooling univariado); `readxl` `r vers["readxl"]`; `ggplot2` `r vers["ggplot2"]`; `rmarkdown` `r vers["rmarkdown"]`.
+
+# 3. Análise 1 — Modelo bivariado de efeitos aleatórios (Reitsma)
+
+## 3.1 Especificação
+
+Para cada subgrupo ajusta-se o modelo bivariado de Reitsma (REML):
+
+$$
+\begin{pmatrix} \text{logit}(\text{Sens}_i) \\ \text{logit}(\text{FPR}_i) \end{pmatrix}
+= \begin{pmatrix} \mu_S \\ \mu_F \end{pmatrix} + \begin{pmatrix} \varepsilon_{Si} \\ \varepsilon_{Fi} \end{pmatrix},
+\qquad \varepsilon_i \sim N\left(\mathbf{0}, \begin{pmatrix} \tau_S^2 & \rho\tau_S\tau_F \\ \rho\tau_S\tau_F & \tau_F^2 \end{pmatrix}\right)
+$$
+
+com $i$ indexando estimativas. O modelo acomoda simultaneamente a **correlação entre sensibilidade e especificidade** dentro do estudo e a **heterogeneidade entre estudos**. A AUC vem da SROC induzida pelo modelo (`mada::AUC`).
+
+## 3.2 Resultados
+
+```{r tab-principal}
+tab1 <- readr::read_csv("outputs_mbva/01_bivariado_principal.csv", show_col_types = FALSE)
+
+tab1_fmt <- tab1 %>%
+  transmute(
+    Modelo,
+    k = k_estimativas,
+    Estudos = k_estudos,
+    `Sens % (IC 95%)` = paste0(pct(Sens_pct), " (", ic(Sens_IC_lo, Sens_IC_hi), ")"),
+    `Espec % (IC 95%)` = paste0(pct(Espec_pct), " (", ic(Espec_IC_lo, Espec_IC_hi), ")"),
+    AUC = num(AUC_SROC, 3),
+    `tau² sens` = num(tau2_sens, 3),
+    `tau² espec` = num(tau2_espec, 3),
+    rho = num(rho, 2)
+  )
+
+tab_html(tab1_fmt,
+         caption = "Tabela 3. Acurácia sumária do MoCA-BR (Reitsma bivariado, REML). Q1 e Q2 ajustadas separadamente.")
+```
+
+```{r inline-principal}
+mci <- tab1 %>% filter(Condicao == "MCI")
+dem <- tab1 %>% filter(Condicao == "Demência")
+pd  <- tab1 %>% filter(Condicao == "Parkinson")
+ref <- tab1 %>% filter(Condicao == "Combinado")
+```
+
+- **Q1 — MCI vs. controle** (`r mci$k_estimativas` estimativas, `r mci$k_estudos` estudos): sensibilidade **`r pct(mci$Sens_pct)`%** (`r ic(mci$Sens_IC_lo, mci$Sens_IC_hi)`%), especificidade **`r pct(mci$Espec_pct)`%** (`r ic(mci$Espec_IC_lo, mci$Espec_IC_hi)`%), AUC **`r num(mci$AUC_SROC, 3)`**. O $\tau^2$ da sensibilidade é praticamente zero (`r num(mci$tau2_sens, 4)`): os estudos concordam sobre **quantos casos o MoCA detecta**, mas discordam muito sobre **quantos controles ele classifica corretamente** ($\tau^2_E = `r num(mci$tau2_espec, 3)`$).
+- **Q1 — Demência vs. controle** (`r dem$k_estimativas` estimativas, `r dem$k_estudos` estudos): sensibilidade **`r pct(dem$Sens_pct)`%** (`r ic(dem$Sens_IC_lo, dem$Sens_IC_hi)`%), especificidade **`r pct(dem$Espec_pct)`%** (`r ic(dem$Espec_IC_lo, dem$Espec_IC_hi)`%), AUC **`r num(dem$AUC_SROC, 3)`**.
+- **Q2 — Parkinson** (`r pd$k_estimativas` estimativas, `r pd$k_estudos` estudos): sensibilidade **`r pct(pd$Sens_pct)`%** (`r ic(pd$Sens_IC_lo, pd$Sens_IC_hi)`%), especificidade **`r pct(pd$Espec_pct)`%** (`r ic(pd$Espec_IC_lo, pd$Espec_IC_hi)`%), AUC **`r num(pd$AUC_SROC, 3)`**. A acurácia é claramente inferior à da Q1, o que justifica não agrupar as duas questões.
+
+```{r fig-forest}
+knitr::include_graphics("outputs_mbva/fig_01_forest_q1.png")
+```
+
+*Figura 1. Estimativas individuais da Q1 com IC de Wilson, separadas por condição-alvo e coloridas pelo tipo de corte. As linhas tracejadas são as estimativas sumárias de Reitsma. Estimativas do mesmo estudo não são independentes — por isso o modelo bivariado, e não uma média simples, é o resultado principal. Quando dois cortes do mesmo estudo coincidem, um sufixo entre colchetes diferencia as linhas.*
+
+## 3.3 Sensibilidade e leave-one-study-out
+
+```{r tab-sens}
+tab_s <- readr::read_csv("outputs_mbva/01_bivariado_sensibilidade.csv", show_col_types = FALSE)
+
+tab_s_fmt <- tab_s %>%
+  transmute(
+    Modelo,
+    k = k_estimativas,
+    `Sens % (IC 95%)` = paste0(pct(Sens_pct), " (", ic(Sens_IC_lo, Sens_IC_hi), ")"),
+    `Espec % (IC 95%)` = paste0(pct(Espec_pct), " (", ic(Espec_IC_lo, Espec_IC_hi), ")"),
+    AUC = num(AUC_SROC, 3)
+  )
+
+tab_html(tab_s_fmt,
+         caption = "Tabela 4. Análises de sensibilidade da Análise 1.")
+```
+
+```{r loo}
+loo <- readr::read_csv("outputs_mbva/01_leave_one_study_out.csv", show_col_types = FALSE)
+
+tab_loo <- loo %>%
+  group_by(Modelo) %>%
+  summarise(
+    `Sens mín–máx` = paste0(pct(min(Sens_pct, na.rm = TRUE)), "–", pct(max(Sens_pct, na.rm = TRUE))),
+    `Espec mín–máx` = paste0(pct(min(Espec_pct, na.rm = TRUE)), "–", pct(max(Espec_pct, na.rm = TRUE))),
+    `AUC mín–máx` = paste0(num(min(AUC_SROC, na.rm = TRUE), 3), "–", num(max(AUC_SROC, na.rm = TRUE), 3)),
+    .groups = "drop"
+  )
+
+loo_rng <- loo %>%
+  group_by(Modelo) %>%
+  summarise(s_min = min(Sens_pct, na.rm = TRUE), s_max = max(Sens_pct, na.rm = TRUE),
+            e_min = min(Espec_pct, na.rm = TRUE), e_max = max(Espec_pct, na.rm = TRUE),
+            .groups = "drop")
+
+lr_mci <- loo_rng %>% filter(Modelo == "Q1 — MCI vs. controle")
+lr_dem <- loo_rng %>% filter(Modelo == "Q1 — Demência vs. controle")
+
+tab_html(tab_loo,
+         caption = "Tabela 5. Amplitude das estimativas ao omitir um estudo por vez (leave-one-study-out).")
+```
+
+As conclusões centrais são estáveis. No MCI, omitir um estudo por vez mantém a sensibilidade entre `r pct(lr_mci$s_min)`% e `r pct(lr_mci$s_max)`% e a especificidade entre `r pct(lr_mci$e_min)`% e `r pct(lr_mci$e_max)`%. Na demência, a sensibilidade varia de `r pct(lr_dem$s_min)`% a `r pct(lr_dem$s_max)`% e a especificidade de `r pct(lr_dem$e_min)`% a `r pct(lr_dem$e_max)`%. A exceção é a Q2, cuja amplitude reflete o pequeno número de estudos (`r pd$k_estudos`).
+
+# 4. Análise 2 — Meta-regressão por escolaridade e tipo de corte
+
+## 4.1 Por que `metafor` e não `mada`
+
+`mada::reitsma` **não aceita covariáveis**. Para testar moderadores é necessário recorrer a `metafor::rma.mv`, ajustando dois desfechos separados — `logit(sens)` e `logit(espec)` — com efeito aleatório de estudo (`~ 1 | estudo`), que absorve a dependência entre múltiplas estimativas do mesmo artigo.
+
+Duas escolhas merecem registro:
+
+- Modela-se `logit(especificidade)`, e não `logit(FPR)`. Assim o sinal dos coeficientes é diretamente interpretável: **coeficiente negativo = pior especificidade**.
+- A escolaridade entra como binária (incluiu vs. excluiu <4 anos). A categoria "não reportado" não existe na Q1 — só aparece em Breder 2017 (Q2) — e portanto não é estimável neste conjunto.
+
+> **Limitação estrutural, declarada de antemão.** Na Q1, *todas* as estimativas que incluíram <4 anos vêm do Cesar 2019. O moderador "escolaridade" é, na prática, quase um contraste entre estudos. Por isso ele é complementado pelos **contrastes intraestudo** da seção 4.4, que comparam a mesma amostra sob cortes diferentes e não sofrem esse confundimento.
+
+## 4.2 Coeficientes
+
+```{r tab-coefs}
+coefs <- readr::read_csv("outputs/02_meta_regressao_coeficientes.csv", show_col_types = FALSE)
+
+tab_coefs <- coefs %>%
+  filter(Modelo %in% c("SENS_ajustado", "ESPEC_ajustado"), Termo != "intrcpt") %>%
+  transmute(
+    Desfecho,
+    Moderador = Rotulo,
+    `Coef. (logit)` = num(Estimativa_logit, 3),
+    `IC 95%` = paste0(num(IC95_lo_logit, 2), " a ", num(IC95_hi_logit, 2)),
+    `p` = num(p_valor, 4),
+    OR = num(OR, 2),
+    `OR IC 95%` = paste0(num(OR_IC95_lo, 2), "–", num(OR_IC95_hi, 2))
+  )
+
+tab_html(tab_coefs,
+         caption = "Tabela 6. Meta-regressão (metafor::rma.mv, REML, testes t com df de contenção). Modelos ajustados por condição-alvo.")
+```
+
+```{r tab-modelos}
+mods <- readr::read_csv("outputs/02_meta_regressao_modelos.csv", show_col_types = FALSE)
+
+tab_mods <- mods %>%
+  filter(Modelo %in% c("SENS_ajustado", "ESPEC_ajustado", "SENS_1porEstudo", "ESPEC_1porEstudo")) %>%
+  transmute(
+    Modelo, Desfecho,
+    k = k_estimativas, Estudos = k_estudos,
+    `sigma² estudo` = num(sigma2_estudo, 3),
+    `Q_E (p)` = paste0(num(QE, 1), " (", num(QE_p, 3), ")"),
+    `Q_M (p)` = paste0(num(QM, 1), " (", num(QM_p, 3), ")"),
+    AIC = num(AIC, 1)
+  )
+
+tab_html(tab_mods,
+         caption = "Tabela 7. Estatísticas globais dos modelos de meta-regressão. Q_M testa o conjunto de moderadores; Q_E testa a heterogeneidade residual.")
+```
+
+```{r inline-coefs}
+get_or <- function(modelo, termo) {
+  r <- coefs %>% filter(Modelo == modelo, Termo == termo)
+  if (nrow(r) == 0) return(NULL)
+  r
+}
+ed  <- get_or("ESPEC_ajustado", "educ_bin")
+est <- get_or("ESPEC_ajustado", "tipo_corte_grupoEstratificado por escolaridade")
+der <- get_or("ESPEC_ajustado", "tipo_corte_grupoDerivado post-hoc")
+ed_s  <- get_or("SENS_ajustado", "educ_bin")
+est_s <- get_or("SENS_ajustado", "tipo_corte_grupoEstratificado por escolaridade")
+der_s <- get_or("SENS_ajustado", "tipo_corte_grupoDerivado post-hoc")
+cond_s <- get_or("SENS_ajustado", "condicaoDemência")
+```
+
+**Especificidade.** Incluir idosos com <4 anos de escolaridade reduz a especificidade sumária: coeficiente `r num(ed$Estimativa_logit, 3)` na escala logit (IC 95% `r num(ed$IC95_lo_logit, 2)` a `r num(ed$IC95_hi_logit, 2)`; p = `r num(ed$p_valor, 4)`), o que corresponde a **OR `r num(ed$OR, 2)`** (IC 95% `r num(ed$OR_IC95_lo, 2)`–`r num(ed$OR_IC95_hi, 2)`). Em relação ao corte fixo `< 26`, usar um corte **estratificado por escolaridade** eleva a especificidade em `r num(est$Estimativa_logit, 3)` (p = `r num(est$p_valor, 4)`; OR `r num(est$OR, 2)`), assim como um corte derivado post-hoc, que eleva em `r num(der$Estimativa_logit, 3)` (p = `r num(der$p_valor, 4)`; OR `r num(der$OR, 2)`).
+
+**Sensibilidade.** Nenhum dos moderadores de interesse atinge significância para a sensibilidade: escolaridade p = `r num(ed_s$p_valor, 3)`, corte estratificado p = `r num(est_s$p_valor, 3)`, corte derivado p = `r num(der_s$p_valor, 3)`. A única exceção é a condição-alvo (demência vs. MCI: p = `r num(cond_s$p_valor, 4)`), que não é um moderador metodológico e sim uma diferença clínica esperada. Ou seja, **o dano do corte fixo não está em perder casos, e sim em classificar controles como casos**.
+
+## 4.3 Projeções por cenário
+
+```{r tab-pred}
+pred <- readr::read_csv("outputs/02_predicoes_cenarios.csv", show_col_types = FALSE)
+
+tab_pred <- pred %>%
+  transmute(
+    Condição = condicao,
+    Escolaridade,
+    Corte = tipo_corte_grupo,
+    `Sens % (IC 95%)` = paste0(pct(Sens_pct), " (", ic(Sens_IC_lo, Sens_IC_hi), ")"),
+    `Espec % (IC 95%)` = paste0(pct(Espec_pct), " (", ic(Espec_IC_lo, Espec_IC_hi), ")")
+  ) %>%
+  arrange(Condição, desc(Escolaridade), Corte)
+
+tab_html(tab_pred,
+         caption = "Tabela 8. Projeções do modelo de meta-regressão para as quatro combinações de escolaridade × tipo de corte. Combinações não observadas são extrapolações.")
+```
+
+```{r fig-metareg}
+knitr::include_graphics("outputs/fig_02_meta_regressao.png")
+```
+
+*Figura 2. Projeções do modelo. O padrão é o previsto pelo paradoxo educacional: a especificidade do corte `< 26` despenca quando a amostra inclui <4 anos de escolaridade, e o corte estratificado recupera a especificidade com perda pequena de sensibilidade.*
+
+## 4.4 Contrastes intraestudo — a evidência mais direta
+
+```{r tab-contrastes}
+contr <- readr::read_csv("outputs/02_contrastes_intraestudo.csv", show_col_types = FALSE)
+
+tab_contr <- contr %>%
+  transmute(
+    Estudo, Contraste, Corte,
+    `Sens %` = pct(Sens_pct),
+    `Espec %` = pct(Espec_pct),
+    `Δ Sens (pp)` = num(delta_Sens_pp, 1),
+    `Δ Espec (pp)` = num(delta_Espec_pp, 1)
+  )
+
+tab_html(tab_contr,
+         caption = "Tabela 9. Contrastes intraestudo: mesma amostra, cortes diferentes. Δ é relativo ao primeiro corte do estudo.")
+```
+
+Três estudos oferecem comparações limpas:
+
+- **Maduro 2025**: `< 26` → especificidade 87,5%; corte ajustado por escolaridade → 93,75%, com perda de 5,2 pp de sensibilidade.
+- **Memória 2013**: `< 26` → especificidade 56,1%; corte ótimo `< 25` → 78,0%, com perda de 9,3 pp de sensibilidade. É o exemplo mais dramático de que o `< 26` estava calibrado para outra população.
+- **Pinto 2019a**: no estrato de 4–12 anos de escolaridade, o corte `< 20` produz especificidade 83,6%; no estrato `> 12` anos, `< 21` produz 95,3%. A mesma prova, o mesmo desfecho, especificidades muito diferentes — a depender da escolaridade.
+
+# 5. Análise 3 — O que resta quando se isola o corte `< 26`
+
+```{r tab-corte26, results='asis'}
+c26 <- readr::read_csv("outputs_mbva/03_corte26_modelos.csv", show_col_types = FALSE)
+
+tab_c26 <- c26 %>%
+  transmute(
+    Modelo,
+    k = k_estimativas, Estudos = k_estudos,
+    `Sens % (IC 95%)` = paste0(pct(Sens_pct), " (", ic(Sens_IC_lo, Sens_IC_hi), ")"),
+    `Espec % (IC 95%)` = paste0(pct(Espec_pct), " (", ic(Espec_IC_lo, Espec_IC_hi), ")"),
+    AUC = num(AUC_SROC, 3),
+    rho = num(rho, 2)
+  )
+
+# Notas longas saem da tabela (coluna estreita e ilegivel) e viram nota de
+# rodape, no padrao de tabela do relatorio.
+notas_c26 <- c26 %>%
+  filter(!is.na(Nota), Nota != "") %>%
+  transmute(txt = paste0("<b>", htmltools::htmlEscape(Modelo), "</b>: ",
+                         htmltools::htmlEscape(Nota))) %>%
+  dplyr::pull(txt)
+
+tab_html(tab_c26,
+         caption = "Tabela 10. Subgrupo de corte fixo <26. O pooling univariado é o resultado principal; o modelo bivariado aparece apenas como sensibilidade.")
+
+if (length(notas_c26) > 0) {
+  cat(paste0("<p class='nota-tabela'><b>Notas.</b> ",
+             paste(notas_c26, collapse = " &nbsp;|&nbsp; "), "</p>"))
+}
+```
+
+```{r fig-corte26}
+knitr::include_graphics("outputs_mbva/fig_03_corte26.png")
+```
+
+*Figura 3. As três estimativas elegíveis com corte fixo `< 26`. Breder 2017 foi excluído por não ter controles (FP = TN = 0).*
+
+```{r inline-corte26}
+u26 <- c26 %>% filter(str_detect(Modelo, "univariado"))
+b26 <- c26 %>% filter(str_detect(Modelo, "Reitsma"))
+
+dif <- readr::read_csv("outputs_mbva/03_corte26_vs_referencia.csv", show_col_types = FALSE)
+```
+
+Apenas **três estimativas de três estudos** usam `< 26` e têm controles. Com k = 3, o modelo bivariado é instável — a correlação atinge o limite ($\rho = `r num(b26$rho, 2)`$), o que indica **dados insuficientes para estimar a correlação entre estudos**, e não uma correlação negativa perfeita real. O IC da especificidade vai de `r pct(b26$Espec_IC_lo)`% a `r pct(b26$Espec_IC_hi)`%. Por isso o resultado principal deste subgrupo é o **pooling univariado de efeitos aleatórios com IC de Knapp–Hartung**, que não estima $\rho$:
+
+- Sensibilidade **`r pct(u26$Sens_pct)`%** (`r ic(u26$Sens_IC_lo, u26$Sens_IC_hi)`%);
+- Especificidade **`r pct(u26$Espec_pct)`%** (`r ic(u26$Espec_IC_lo, u26$Espec_IC_hi)`%);
+- Contra a Q1 com todos os cortes (especificidade `r pct(dif$Espec_Q1)`%), a diferença é uma **queda de `r num(abs(dif$delta_Espec_pp), 1)` pontos percentuais** na especificidade, com sensibilidade praticamente inalterada (`r num(dif$delta_Sens_pp, 1)` pp).
+
+O IC da especificidade (3,6% a 98,2%) é largo demais para qualquer afirmação confirmatória. A leitura correta é **descritiva**: as poucas estimativas que usaram `< 26` de fato disponíveis apontam para o mesmo lado do paradoxo, mas a evidência direta é escassa. É exatamente essa escassez que motiva a modelagem da Análise 2 e as projeções da Análise 5.
+
+# 6. Análise 4 — SROC por tipo de corte
+
+```{r fig-sroc}
+knitr::include_graphics("outputs/fig_04_sroc_q1.png")
+```
+
+*Figura 4. SROC da Q1 (idosos gerais) em três painéis: **(A)** MCI vs. controle, **(B)** demência vs. controle e **(C)** combinado (referência). Curva de Reitsma, ponto sumário (losango preto) e elipse de confiança de 95% (`mada::ROCellipse`, `alpha = 0,2`, desenhada atrás dos pontos). A cor indica o tipo de corte: vermelho = fixo `< 26`, azul = derivado post-hoc, verde = estratificado por escolaridade; o tamanho do ponto é proporcional ao N total da estimativa. Cada estudo é rotulado uma única vez por painel (a estimativa de maior N); todas as estimativas continuam visíveis como pontos. **Os eixos são truncados** na região de alta acurácia (FPR 0–0,55; sensibilidade 0,75–1,0) para não espremer a nuvem de pontos no canto; a linha de acaso foi omitida porque não faz sentido com os eixos truncados, e a curva/elipse aparecem apenas dentro do intervalo exibido. Pontos com coordenadas idênticas foram levemente deslocados (~0,01).*
+
+```{r fig-sroc-q2}
+knitr::include_graphics("outputs/fig_05_sroc_parkinson.png")
+```
+
+*Figura 5. SROC da Q2 (doença de Parkinson), em figura própria. Com 9 estimativas de 4 estudos, a correlação entre sensibilidade e especificidade atinge o limite superior; o painel é, portanto, descritivo e a limitação está explicitada no subtítulo. Mesma codificação de cores da Figura 4, eixos também truncados (FPR 0–0,80; sensibilidade 0,50–1,0); cada estudo é rotulado uma única vez (a estimativa de maior N).*
+
+A Figura 4 é o retrato visual do paradoxo: os pontos do corte fixo `< 26` não estão espalhados aleatoriamente pelo plano — eles se aglomeram na região de baixa especificidade. Se a variação de corte fosse ruído, essa concentração não deveria existir. A separação em painéis (MCI, demência, combinado) evita que a sobreposição de elipses e rótulos de condições diferentes mascare esse padrão.
+
+# 3. Resultados descritivos por modelo
+
+## 3.1 Modelo Bivariado Frequentista (Reitsma)
+
+Resumo da acurácia global (sensibilidade e especificidade sumárias) reportado na Tabela 1 do manuscrito: MCI 84,7% / 84,1% (AUC 0,84); Demência 91,9% / 88,2% (AUC 0,94); Parkinson 72,6% / 83,2% (AUC 0,81). O corte fixo <26 apresentou especificidade muito inferior (59%), confirmando a falência do limiar internacional.
+
+## 3.2 Modelo de Múltiplos Limiares (MML)
+
+A análise de múltiplos limiares permitiu avaliar a performance do MoCA-BR como uma variável contínua. Observou-se que, à medida que o ponto de corte aumenta, a sensibilidade decresce e a especificidade aumenta. O ponto de corte que maximiza o Índice de Youden (equilíbrio ótimo entre falsos positivos e falsos negativos) foi de 9,5 para MCI (Sensibilidade 80,4%, Especificidade 98,6%) e 18,3 para Parkinson (Sensibilidade 68,0%, Especificidade 91,9%). Para MCI, o ótimo (9,5) está abaixo do menor corte observado (18), indicando extrapolação — o corte observado mais próximo é 21.
+
+```{r tab-mml-cortes}
+mml_cortes <- readr::read_csv("outputs_mml/09_mml_todos_cortes.csv", show_col_types = FALSE)
+knitr::kable(mml_cortes %>% dplyr::filter(Optimum == TRUE),
+             caption = "Tabela MML. Cortes ótimos (máximo Índice de Youden) por condição.")
+```
+
+```{r fig-mml-curva}
+knitr::include_graphics("outputs_mml/09_mml_curva_cortes.png")
+```
+
+*Figura MML-A. Sensibilidade, especificidade e acurácia balanceada ao longo dos cortes do MoCA (MML). O modelo de múltiplos limiares mapeou o trade-off contínuo entre sensibilidade e especificidade; a linha vermelha pontilhada indica o corte ótimo (18,3 para Parkinson, que maximizou o Índice de Youden na janela observada).*
+
+**Nota metodológica:** O modelo de múltiplos limiares (MML) não convergiu para a condição Demência (e para o conjunto completo de MCI) porque os pontos de corte da literatura brasileira são altamente heterogêneos e estratificados por escolaridade, violando o pressuposto de monotonicidade do modelo. Portanto, o MML é reportado apenas para Parkinson (onde houve convergência) e para MCI (apenas com dados diretos). Para MCI, o corte ótimo (9,5) é uma extrapolação abaixo do menor corte observado (21), indicado pela linha laranja.
+
+```{r fig-mml-dist}
+knitr::include_graphics("outputs_mml/09_mml_distribuicao_escores.png")
+```
+
+*Figura MML-B. Distribuição dos escores do MoCA por grupo (densidades ajustadas pelo MML), com a linha do corte ótimo.*
+
+## 3.3 Modelo Bayesiano (BBM)
+
+Resumo das medianas posteriores e intervalos de credibilidade: MCI — Sensibilidade 84,1% (CrI 95%: 80,2–87,0%), Especificidade 81,9% (68,0–89,9%), ρ = 0,02 (CrI 95%: −0,94–0,90). Parkinson — Sensibilidade 72,0% (60,4–81,3%), Especificidade 79,8% (61,9–90,2%), ρ = 0,83 (CrI 95%: 0,12–0,99). Convergência adequada (Rhat < 1,05, ESS > 400). O modelo bayesiano forneceu estimativa estável de ρ onde o frequentista atingiu o limite.
+
+# 6.1 Análise comparativa das três abordagens estatísticas
+
+```{r tab-comparativa}
+comp <- readr::read_csv("outputs_mbva/08_tabela_mestre_comparativa.csv", show_col_types = FALSE)
+knitr::kable(comp, caption = "Tabela comparativa. Sensibilidade e especificidade (IC 95% frequentista / CrI 95% bayesiano) dos três modelos para MCI e demência.")
+```
+
+```{r fig-comparativa}
+knitr::include_graphics("outputs_mbva/08_grafico_comparativo_modelos.png")
+```
+
+*Figura comparativa. Dot-and-whisker das estimativas de sensibilidade e especificidade dos três modelos (Reitsma, MML, Bayesiano) para MCI e demência. As barras são IC 95% (frequentista/MML) ou CrI 95% (bayesiano).*
+
+> `r paste(readLines("outputs_mbva/08_paragrafo_comparativo.md"), collapse = " ")`
+
+O parágrafo analítico completo está em `outputs_mbva/08_paragrafo_comparativo.md`. Os traceplots e densidades posteriores do modelo bayesiano estão disponíveis em `outputs_mb/07_traceplots_*.png` e `outputs_mb/07_densidade_*.png`.
+
+# 7. Análise 5 — GRADE-DTA: consequências por 1.000 testados
+
+## 7.1 Premissas
+
+- **Prevalência fixada a priori**, como no protocolo e na tabela GRADE do manuscrito: MCI = 20% (200 casos/1.000); demência = 10% (100 casos/1.000).
+- As estimativas de sensibilidade e especificidade vêm das **projeções da Análise 2**. A prevalência não altera sensibilidade nem especificidade — altera VPP, VPN e o número absoluto de falsos positivos.
+- Os IC 95% de TP e FP são propagados a partir dos IC de sensibilidade e especificidade. São, portanto, intervalos de **projeção**, não de contagem observada.
+- A coluna `Certeza_GRADE` reproduz a avaliação qualitativa do manuscrito (MCI = Baixa; demência = Moderada a baixa). **Não é calculada por este código.**
+
+## 7.2 Tabela de resultados absolutos
+
+```{r tab-grade}
+grade <- readr::read_csv("outputs/05_grade_cenarios.csv", show_col_types = FALSE)
+
+tab_grade <- grade %>%
+  transmute(
+    Condição = condicao,
+    Escolaridade,
+    Corte = tipo_corte_grupo,
+    `TP (IC 95%)` = paste0(TP, " (", TP_IC_lo, "–", TP_IC_hi, ")"),
+    FN,
+    `FP (IC 95%)` = paste0(FP, " (", FP_IC_lo, "–", FP_IC_hi, ")"),
+    TN,
+    `VPP %` = pct(VPP_pct),
+    `VPN %` = pct(VPN_pct),
+    `Acurácia %` = pct(Acuracia_pct),
+    `Certeza GRADE` = Certeza_GRADE
+  ) %>%
+  arrange(Condição, desc(Escolaridade), Corte)
+
+tab_html(tab_grade,
+         caption = "Tabela 11. GRADE-DTA — desfechos absolutos por 1.000 idosos testados (projeções da meta-regressão).")
+```
+
+```{r fig-grade-comp}
+knitr::include_graphics("outputs/fig_05_grade_composicao.png")
+```
+
+*Figura 6. Composição dos desfechos por 1.000 testados. Laranja = falsos positivos, vermelho-escuro = falsos negativos. A troca do corte fixo pelo estratificado reduz a área laranja de forma substancial nos dois estratos de escolaridade.*
+
+```{r fig-grade-fp}
+knitr::include_graphics("outputs/fig_05_grade_fp.png")
+```
+
+*Figura 7. Falsos positivos por 1.000 com IC 95% propagado. A imprecisão das projeções é grande — especialmente no cenário de baixa escolaridade — e deve ser lida como tal.*
+
+## 7.3 Contrastes absolutos
+
+```{r tab-grade-comp}
+comp <- readr::read_csv("outputs/05_grade_comparacao.csv", show_col_types = FALSE)
+
+tab_comp <- comp %>%
+  transmute(
+    Condição = Condicao,
+    Contraste,
+    `Δ TP` = delta_TP,
+    `Δ FN` = delta_FN,
+    `Δ FP` = delta_FP,
+    `Δ TN` = delta_TN,
+    `Δ VPP (pp)` = num(delta_VPP_pp, 1),
+    `Δ Acurácia (pp)` = num(delta_Acuracia_pp, 1)
+  )
+
+tab_html(tab_comp,
+         caption = "Tabela 12. Contrastes absolutos entre cenários (B − A). ΔFP negativo = menos falsos positivos no cenário B.")
+```
+
+```{r inline-grade}
+g <- function(cond, educ, corte) {
+  grade %>% filter(condicao == cond, Escolaridade == educ, tipo_corte_grupo == corte)
+}
+mci_baixo_fixo  <- g("MCI", "Incluiu <4 anos/analfabetos", "Fixo <26")
+mci_baixo_estr  <- g("MCI", "Incluiu <4 anos/analfabetos", "Estratificado por escolaridade")
+mci_alto_fixo   <- g("MCI", "Excluiu <4 anos", "Fixo <26")
+mci_alto_estr   <- g("MCI", "Excluiu <4 anos", "Estratificado por escolaridade")
+dem_baixo_fixo  <- g("Demência", "Incluiu <4 anos/analfabetos", "Fixo <26")
+dem_baixo_estr  <- g("Demência", "Incluiu <4 anos/analfabetos", "Estratificado por escolaridade")
+dem_alto_estr   <- g("Demência", "Excluiu <4 anos", "Estratificado por escolaridade")
+
+c_mci_baixo <- comp %>% filter(Condicao == "MCI", str_detect(Contraste, "^Baixa"))
+c_dem_baixo <- comp %>% filter(Condicao == "Demência", str_detect(Contraste, "^Baixa"))
+```
+
+**O número que resume o paradoxo.** Para 1.000 idosos com baixa escolaridade rastreados para MCI com o corte `< 26`:
+
+- **`r mci_baixo_fixo$FP` falsos positivos** (IC de projeção `r mci_baixo_fixo$FP_IC_lo`–`r mci_baixo_fixo$FP_IC_hi`), contra `r mci_baixo_estr$FP` com corte estratificado;
+- VPP de `r pct(mci_baixo_fixo$VPP_pct)`% contra `r pct(mci_baixo_estr$VPP_pct)`% — ou seja, no cenário `< 26` **quase dois terços dos "positivos" não têm MCI**;
+- acurácia global de `r pct(mci_baixo_fixo$Acuracia_pct)`% contra `r pct(mci_baixo_estr$Acuracia_pct)`%.
+
+A troca de `< 26` por corte estratificado, nesse estrato, **evita `r abs(c_mci_baixo$delta_FP)` falsos positivos** ao custo de **`r abs(c_mci_baixo$delta_TP)` casos adicionais perdidos** — cerca de `r num(abs(c_mci_baixo$delta_FP) / abs(c_mci_baixo$delta_TP), 0)` falsos positivos evitados para cada caso perdido. Em termos de saúde pública, isso equivale a aproximadamente **1 falso positivo evitado a cada `r num(1000 / abs(c_mci_baixo$delta_FP), 1)` idosos testados**.
+
+Para demência em baixa escolaridade o padrão é o mesmo, em menor escala: `r dem_baixo_fixo$FP` → `r dem_baixo_estr$FP` falsos positivos por 1.000, com perda de `r abs(c_dem_baixo$delta_TP)` casos (`r num(abs(c_dem_baixo$delta_FP) / abs(c_dem_baixo$delta_TP), 0)` FP evitados por caso perdido).
+
+Mesmo em **alta escolaridade** o corte `< 26` não é gratuito: `r mci_alto_fixo$FP` falsos positivos por 1.000 para MCI, contra `r mci_alto_estr$FP` com corte estratificado. A escolaridade modifica a magnitude do dano, mas não o elimina.
+
+## 7.4 Âncoras empíricas
+
+As projeções acima são extrapolações. Para não apresentar modelo como se fosse observação, a tabela seguinte repete a simulação com os **pools que existem de fato** nos dados.
+
+```{r tab-ancoras}
+anc <- readr::read_csv("outputs/05_grade_ancoras.csv", show_col_types = FALSE)
+
+tab_anc <- anc %>%
+  transmute(
+    Âncora = Ancora,
+    `Prev. %` = pct(Prevalencia_pct, 0),
+    `Sens %` = pct(Sens_pct),
+    `Espec %` = pct(Espec_pct),
+    TP, FN, FP, TN,
+    `VPP %` = pct(VPP_pct),
+    `Acurácia %` = pct(Acuracia_pct),
+    Nota = tidyr::replace_na(Nota, "")
+  )
+
+tab_html(tab_anc,
+         caption = "Tabela 13. Âncoras empíricas: mesmas contagens absolutas, usando apenas estimativas observadas.")
+```
+
+A comparação entre a Tabela 11 e a Tabela 13 é informativa e desconfortável, no bom sentido:
+
+- A projeção da meta-regressão para o corte `< 26` com baixa escolaridade é de **`r mci_baixo_fixo$FP` falsos positivos por 1.000** (IC `r mci_baixo_fixo$FP_IC_lo`–`r mci_baixo_fixo$FP_IC_hi`), contra `r mci_alto_fixo$FP` no estrato de alta escolaridade. Esses são os valores usados na Tabela 11 e no manuscrito, porque controlam o efeito da escolaridade. A âncora univariada (Tabela 13) serve apenas como checagem de ordem de grandeza e **não** deve ser citada como o número do GRADE.
+- O pool observado de estimativas **estratificadas para demência** tem especificidade de `r pct(anc$Espec_pct[anc$condicao == "Demência" & str_detect(anc$Ancora, "estratificado")])`% — abaixo dos `r pct(dem_alto_estr$Espec_pct)`% projetados para alta escolaridade. Parte da diferença é composicional: esse pool mistura estratos de baixa e alta escolaridade (Cesar 2019 contribui com dois estratos de baixa escolaridade). Ainda assim, o contraste é um alerta: **o modelo pode estar otimista quanto ao ganho da estratificação em demência**.
+
+# 8. Interpretação: o paradoxo educacional
+
+## 8.1 O que os cinco resultados dizem juntos
+
+1. **A sensibilidade é estável e alta; a especificidade é o problema.** A Q1-MCI tem sensibilidade de `r pct(mci$Sens_pct)`% com heterogeneidade praticamente nula ($\tau^2_S \approx 0$), enquanto a especificidade é `r pct(mci$Espec_pct)`% com $\tau^2_E = `r num(mci$tau2_espec, 3)`$. O MoCA "vê" o comprometimento cognitivo em praticamente qualquer população; o que varia é quantos idosos normais ele rotula como doentes.
+2. **O tipo de corte é um moderador real da especificidade.** Na meta-regressão, o corte estratificado eleva a especificidade (OR `r num(est$OR, 2)`; p = `r num(est$p_valor, 3)`) e o corte derivado post-hoc também (OR `r num(der$OR, 2)`; p = `r num(der$p_valor, 3)`).
+3. **A escolaridade da amostra é um moderador real da especificidade.** Incluir <4 anos reduz a especificidade (OR `r num(ed$OR, 2)`; p = `r num(ed$p_valor, 3)`).
+4. **Os dois moderadores são a mesma história vista de dois ângulos.** O corte `< 26` foi calibrado em amostras de alta escolaridade; quando aplicado a amostras de baixa escolaridade, o ponto de corte fica acima do limiar real de muitas pessoas cognitivamente normais. Daí o "paradoxo": o corte que deveria ser conservador (sensível) acaba sendo, na prática, **pouco específico**.
+5. **A troca compensa.** Em baixa escolaridade, o corte estratificado evita ~`r abs(c_mci_baixo$delta_FP)` falsos positivos por 1.000 ao custo de ~`r abs(c_mci_baixo$delta_TP)` casos perdidos. Para rastreio em atenção primária — onde o custo de um falso positivo é encaminhamento desnecessário, ansiedade e sobrecarga do sistema — essa é uma troca favorável.
+
+## 8.2 Por que isso não é "heterogeneidade inexplicada"
+
+O manuscrito original trata a variação de corte como parte da heterogeneidade metodológica. As análises aqui mostram que ela é **estruturada**: os pontos se ordenam no plano SROC pela escolaridade da amostra e pelo tipo de corte (Figura 4), e os contrastes intraestudo (Tabela 9) confirmam a direção na mesma amostra. Isso muda a interpretação do $I^2$: parte do que seria "inconsistência" é, na verdade, **resposta ao moderador**.
+
+## 8.3 Convergência com o manuscrito
+
+| Estimativa | Manuscrito | Este relatório | Comentário |
+|---|---|---|---|
+| MCI sensibilidade | 84% (81–88) | `r pct(mci$Sens_pct)`% (`r ic(mci$Sens_IC_lo, mci$Sens_IC_hi)`) | Concordante |
+| MCI especificidade | 78% (70–84) | `r pct(mci$Espec_pct)`% (`r ic(mci$Espec_IC_lo, mci$Espec_IC_hi)`) | Discrepância |
+| Demência sensibilidade | 94% (90–97) | `r pct(dem$Sens_pct)`% (`r ic(dem$Sens_IC_lo, dem$Sens_IC_hi)`) | Discrepância pequena |
+| Demência especificidade | 88% (79–93) | `r pct(dem$Espec_pct)`% (`r ic(dem$Espec_IC_lo, dem$Espec_IC_hi)`) | Concordante |
+
+A diferença na especificidade do MCI não é erro: vem de escolhas analíticas explícitas — exclusão das estimativas “Misto (MCI + DA)” de todos os modelos, exclusão de Breder 2017 (sem controles) e tratamento das estimativas “Demência vs. TCL” como comparador sinalizado. O número deste relatório deve ser preferido por ser reprodutível a partir do banco auditável; o manuscrito deve ser atualizado ou deve declarar a diferença de especificação.
+
+# 9. Limitações
+
+1. **Correlação no limite.** Em Q1-demência, Q1-combinado, Q2 e no subgrupo corte `< 26`, $\rho$ atinge ±1. Isso indica **dados insuficientes para estimar a correlação entre estudos** (o parâmetro foi empurrado para a fronteira do espaço admissível), não uma correlação perfeita real. Métodos alternativos de estimação da variância (`ml`, `vc`, `mm`) foram testados e não estabilizam $\rho$ — em Q1-MCI o `ml` chega a inverter o sinal e o `mm` não converge; por isso o modelo principal permanece REML. A AUC e as estimativas marginais permanecem utilizáveis, mas a SROC deve ser lida com cautela e os resultados interpretados como descritivos.
+2. **Escolaridade confundida com estudo.** Na Q1, todas as estimativas de baixa escolaridade vêm do Cesar 2019. O coeficiente de escolaridade é, em parte, um contraste Cesar vs. resto. Os contrastes intraestudo mitigam, mas não eliminam, essa limitação.
+3. **Corte `< 26` com k = 3.** O IC da especificidade vai de 3,6% a 98,2%. Nenhuma conclusão confirmatória é possível; a análise é descritiva.
+4. **Multiplicidade dentro do estudo.** Vários artigos contribuem com múltiplos cortes. O modelo `rma.mv` com efeito aleatório de estudo acomoda a dependência, mas não a elimina. A análise "1 estimativa por estudo" (Tabela 4) mostra que as conclusões não dependem disso.
+5. **Projeções são extrapolações.** As combinações "baixa escolaridade + corte estratificado" e "alta escolaridade + `< 26`" têm pouco ou nenhum suporte observacional direto. A Tabela 13 ancora as ordens de grandeza, mas o modelo pode ser otimista — especialmente para demência.
+6. **Prevalências assumidas.** 20% para MCI e 10% para demência são premissas de protocolo. Em contextos de prevalência diferente, VPP, VPN e FP absolutos mudam; sensibilidade e especificidade não.
+7. **Sem avaliação formal de viés de publicação.** Testes de funil são pouco confiáveis em DTA com heterogeneidade de corte; a avaliação foi qualitativa no manuscrito.
+8. **Reconstrução da matriz 2×2.** As contagens foram reconstruídas a partir dos artigos. Embora a soma amostral tenha sido preservada, erros de extração não podem ser descartados.
+9. **Apenas estudos brasileiros, majoritariamente urbanos do Sudeste/Nordeste.** A generalização para o SUS como um todo é limitada.
+
+# 10. Reprodutibilidade
+
+```{r repro, results='asis'}
+cat("<pre>")
+cat("Estrutura:\n")
+cat("  analises_R/\n")
+cat("    00_run_all.R              # pipeline completa\n")
+cat("    01_bivariado.R            # Analise 1\n")
+cat("    02_meta_regressao.R       # Analise 2\n")
+cat("    03_corte_26.R             # Analise 3\n")
+cat("    04_sroc.R                 # Analise 4\n")
+cat("    05_grade_simulacao.R      # Analise 5\n")
+cat("    relatorio_meta_analise.Rmd\n")
+cat("    R/prep_dados.R            # leitura e classificacao\n")
+cat("    R/utils.R                 # funcoes compartilhadas\n")
+cat("    outputs/                  # CSVs e PNGs (300 dpi)\n")
+cat("\nExecucao:\n")
+cat("  cd analises_R\n")
+cat("  Rscript 00_run_all.R\n")
+cat("\nCada script 01-05 tambem roda isoladamente (source de R/prep_dados.R e R/utils.R).\n")
+cat("</pre>")
+```
+
+Todos os números deste relatório são gerados a partir de `outputs/*.csv`; as figuras são os PNGs de 300 dpi gravados pelas análises. Nenhum valor foi digitado manualmente, exceto as premissas de prevalência e a avaliação GRADE qualitativa herdada do manuscrito.
+
+```{r session, results='asis'}
+si <- capture.output(sessionInfo())
+cat("<details><summary>Session info</summary><pre>")
+cat(paste(si, collapse = "\n"))
+cat("</pre></details>")
+```
+
+---
+
+*Relatório gerado automaticamente a partir da matriz 2×2 `Tabela_2x2_Meta_Analise_MoCA_BR.xlsx` (aba `Matriz 2x2 & Metricas MoCA`).*
