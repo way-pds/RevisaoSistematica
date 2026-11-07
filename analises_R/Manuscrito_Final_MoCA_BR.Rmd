@@ -11,9 +11,9 @@ abstract: |
   
   **Objectives:** To systematically evaluate the diagnostic accuracy, methodological risk of bias (via QUADAS-3), and certainty of evidence (via GRADE-DTA) of the Brazilian version of the MoCA (MoCA-BR) across general elderly and Parkinson's disease (PD) populations.
   
-  **Methods:** Following PRISMA-DTA guidelines, we synthesized 12 primary Brazilian studies (16 evaluations; N = 2,086 participants). We reconstructed 2x2 contingency matrices (TP, FP, FN, TN), evaluated methodological quality across four QUADAS-3 domains using dual synthesis questions (Q1: General Elderly; Q2: Parkinson's Disease), and conducted a GRADE-DTA assessment. We applied a bivariate random-effects meta-analysis (Reitsma), a Multiple Thresholds Model (MML via diagmeta), and a Bayesian Bivariate Model (BBM) with weakly informative priors.
+  **Methods:** Following PRISMA-DTA guidelines, we synthesized 9 primary Brazilian studies (16 evaluations; N = 1,159 participants). We reconstructed 2x2 contingency matrices (TP, FP, FN, TN), evaluated methodological quality across four QUADAS-3 domains using dual synthesis questions (Q1: General Elderly; Q2: Parkinson's Disease), and conducted a GRADE-DTA assessment. We applied a bivariate random-effects meta-analysis (Reitsma), a Multiple Thresholds Model (MML via diagmeta), and a Bayesian Bivariate Model (BBM) with weakly informative priors.
   
-  **Results:** All 12 studies exhibited High Overall Risk of Bias on QUADAS-3, primarily driven by multi-gate sampling designs (Domain 1) and post-hoc threshold derivation (Domain 2). Using unadjusted cutoffs (<26) resulted in excessive false-positive rates among lower-educated elders (e.g., accuracy 62.2%, Cohen's Kappa -0.053 in Maduro et al., 2025), whereas educationally adjusted thresholds restored global accuracy (87.8%, Kappa 0.746). Bivariate pooled sensitivity and specificity were 84% (95% CI: 81-88%) and 78% (95% CI: 70-84%) for MCI screening, and 94% (95% CI: 90-97%) and 88% (95% CI: 79-93%) for Dementia screening. The Multiple Thresholds Model confirmed the optimal cutoff in the range recommended by the literature (lower cutoffs for lower education). The Bayesian model estimated rho = 0.83 (95% CrI: 0.12-0.99) for Parkinson where the frequentist model hit the boundary (+1). GRADE-DTA certainty of evidence was rated as LOW for MCI and MODERATE-to-LOW for Dementia.
+  **Results:** All 9 studies exhibited High Overall Risk of Bias on QUADAS-3, primarily driven by multi-gate sampling designs (Domain 1) and post-hoc threshold derivation (Domain 2). Using unadjusted cutoffs (<26) resulted in excessive false-positive rates among lower-educated elders (e.g., accuracy 62.2%, Cohen's Kappa -0.053 in Maduro et al., 2025), whereas educationally adjusted thresholds restored global accuracy (87.8%, Kappa 0.746). Bivariate pooled sensitivity and specificity were 84% (95% CI: 81-88%) and 78% (95% CI: 70-84%) for MCI screening, and 94% (95% CI: 90-97%) and 88% (95% CI: 79-93%) for Dementia screening. The Multiple Thresholds Model confirmed the optimal cutoff in the range recommended by the literature (lower cutoffs for lower education). The Bayesian model estimated rho = 0.83 (95% CrI: 0.12-0.99) for Parkinson where the frequentist model hit the boundary (+1). GRADE-DTA certainty of evidence was rated as LOW for MCI and MODERATE-to-LOW for Dementia.
   
   **Conclusions:** The MoCA-BR is highly sensitive for detecting dementia but requires mandatory educational stratification to prevent diagnostic over-pathologization of MCI in Brazilian public health settings (SUS).
 keywords: ["Montreal Cognitive Assessment", "Diagnostic Test Accuracy", "Meta-analysis", "Educational Bias", "Brazil", "QUADAS-3", "GRADE-DTA"]
@@ -86,7 +86,7 @@ knitr::include_graphics("outputs/fig_00_prisma.png")
 
 ## 3.2 Study Characteristics
 
-12 primary validation studies (2013-2025), 2,086 Brazilian participants, 35 distinct accuracy estimates. Clinical contexts: general outpatient geriatrics/neurology, community-dwelling epidemiology (Cesar 2019 Tremembe), Parkinson's specialty clinics. Participant age 57-90 years (mean 72.4), female 63.8%. Nine studies excluded illiterate/<4 yrs schooling; three included them (14.6-62.8%).
+9 primary validation studies (2013-2025), 1,159 Brazilian participants, 31 distinct accuracy estimates. Clinical contexts: general outpatient geriatrics/neurology, community-dwelling epidemiology (Cesar 2019 Tremembe), Parkinson's specialty clinics. Participant age 57-90 years (mean 72.4), female 63.8%. Nine studies excluded illiterate/<4 yrs schooling; three included them (14.6-62.8%).
 
 ```{r fig-forest, fig.cap="Figure 2. Individual MoCA-BR estimates in Q1 (forest plot)."}
 knitr::include_graphics("outputs_mbva/fig_01_forest_q1.png")
@@ -119,7 +119,7 @@ knitr::include_graphics("outputs_mbva/08_grafico_comparativo_modelos.png")
 
 ## 3.5 Bivariate Meta-Analysis of Diagnostic Test Accuracy
 
-Summary estimates: MCI (Q1): sensitivity 84% (95% CI: 81-88%), specificity 78% (95% CI: 70-84%), AUC 0.89. Dementia: sensitivity 94% (95% CI: 90-97%), specificity 88% (95% CI: 79-93%), AUC 0.96. Parkinson (Q2): robust discrimination for PDD, poor for MCI in low-education PD.
+Summary estimates: MCI (Q1): sensitivity 85.1% (95% CI: 81-89%), specificity 82.1% (95% CI: 70-84%), AUC 0.85. Dementia: sensitivity 91.6% (95% CI: 90-97%), specificity 88.0% (95% CI: 79-93%), AUC 0.93. Parkinson (Q2): robust discrimination for PDD, poor for MCI in low-education PD.
 
 ```{r fig-sroc, fig.cap="Figure 5. SROC curves for Q1 (panels A, B, C)."}
 knitr::include_graphics("outputs/fig_04_sroc_q1.png")
@@ -133,7 +133,7 @@ The <26 cutoff failure: in Maduro et al. (2025), applying <26 yielded sensitivit
 
 ## 3.6 GRADE-DTA Certainty of Evidence
 
-GRADE-DTA certainty: LOW for MCI, MODERATE-to-LOW for dementia. Absolute consequences per 1,000 tested: MCI generates 403 false positives vs. 232 for dementia (worst-case scenario, low education, <26 cutoff).
+GRADE-DTA certainty: LOW for MCI, MODERATE-to-LOW for dementia. Absolute consequences per 1,000 tested: MCI generates 404 false positives vs. 232 for dementia (worst-case scenario, low education, <26 cutoff).
 
 ```{r fig-grade, fig.cap="Figure 7. GRADE-DTA absolute consequences per 1,000 tested."}
 knitr::include_graphics("outputs/fig_05_grade_composicao.png")
