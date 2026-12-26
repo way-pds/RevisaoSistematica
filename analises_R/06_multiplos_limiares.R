@@ -245,7 +245,7 @@ for (pp in painels) {
   fit_r <- ajustar_reitsma_local(d)
 
   if (is.null(m)) {
-    plot.new(); title(main = paste0(pp$cond, " - nao convergiu"))
+    plot.new(); title(main = paste0(pp$cond, " - did not converge"))
     next
   }
 
@@ -305,14 +305,19 @@ conv_list <- list()
 d_mci_d <- dados %>% dplyr::filter(questao == "Q1 (Idosos gerais)", condicao == "MCI",
                                    tipo_dado == "Direto (Original)")
 m_mci_d <- ajustar_diagmeta(d_mci_d)
-if (!is.null(m_mci_d)) conv_list <- c(conv_list, list(list(m = m_mci_d, cond = "MCI (direct data)")))
+if (!is.null(m_mci_d)) conv_list <- c(conv_list, list(list(m = m_mci_d,
+                                                          d = d_mci_d,
+                                                          cond = "MCI (direct data)")))
 d_pd <- dados %>% dplyr::filter(questao == "Q2 (Parkinson)", condicao == "Parkinson")
 m_pd <- ajustar_diagmeta(d_pd)
-if (!is.null(m_pd)) conv_list <- c(conv_list, list(list(m = m_pd, cond = "Parkinson")))
+if (!is.null(m_pd)) conv_list <- c(conv_list, list(list(m = m_pd,
+                                                        d = d_pd,
+                                                        cond = "Parkinson")))
 
 curvas <- dplyr::bind_rows(lapply(conv_list, function(x) extrair_curva_mml(x$m, x$cond)))
 optimos <- dplyr::bind_rows(lapply(conv_list, function(x) {
   oc <- 30 - x$m[['optcut']]
+  # Menor limiar empirico observado nos dados que alimentaram este ajuste
   min_k <- min(x$d$cutoff_num, na.rm = TRUE)
   data.frame(Condicao = x$cond, Optimum_Cutoff = oc,
              Sens = x$m[['Sens.optcut']], Spec = x$m[['Spec.optcut']],
@@ -344,14 +349,13 @@ cat("Tabela salva: outputs_mml/09_mml_todos_cortes.csv (", nrow(curvas), "linhas
     ggplot2::scale_y_continuous(limits = c(0, 1), breaks = seq(0, 1, 0.2)) +
     ggplot2::labs(x = "MoCA Cutoff", y = "Probability",
                   title = "Sensitivity and specificity across MoCA cutoffs (MML)",
-                  subtitle = "Multiple thresholds model (diagmeta). Dashed black = balanced accuracy; dotted line = optimum cutoff. Note: MCI optimum cutoff is an extrapolation below the lowest observed cutoff (21). Interpret with caution.",
+                  subtitle = "Multiple thresholds model (diagmeta). Dashed black = balanced accuracy; dotted line = optimum cutoff (orange = extrapolated below lowest observed cutoff; red = within observed range).",
                   colour = NULL) +
     tema_relatorio(base_size = 11) +
     ggplot2::theme(legend.position = "bottom", aspect.ratio = 1)
 
   ggplot2::ggsave("outputs_mml/09_mml_curva_cortes.png", pa, width = 12, height = 6, dpi = 300)
   cat("Grafico A salvo: outputs_mml/09_mml_curva_cortes.png\n")
-cat("Grafico A salvo: outputs_mml/09_mml_curva_cortes.png\n")
 
 # Grafico B: distribuicao de escores (densidade)
 dens_list <- lapply(conv_list, function(x) {
@@ -368,8 +372,9 @@ dens_list <- lapply(conv_list, function(x) {
                          each = 2000), stringsAsFactors = FALSE)
 })
 dens_df <- dplyr::bind_rows(dens_list)
-opt_line <- optimos %>%
-  dplyr::mutate(Extrapolated = ifelse(Condicao == "MCI (direct data)", TRUE, FALSE))
+# Use the computed Extrapolated flag from optimos (based on oc < min_k).
+# Do not hardcode MCI as extrapolated: the flag must reflect the actual fit.
+opt_line <- optimos
 
 pb <- ggplot2::ggplot(dens_df, ggplot2::aes(x = Score, fill = Group, colour = Group)) +
   ggplot2::geom_density(alpha = 0.35, linewidth = 0.8) +
@@ -403,52 +408,79 @@ opt_txt <- paste0(
 cat("Descritivo MML:", opt_txt, "\n")
 
 # -----------------------------------------------------------------------------
-# 7. Paragrafo de resultados para o manuscrito
+# 7. Paragrafo de resultados para o manuscrito (em ingles)
 # -----------------------------------------------------------------------------
 linha_cond <- function(cond, analise_pref = "Principal") {
   r <- tab_resultados %>% dplyr::filter(Condicao == cond, Analise == analise_pref)
   if (nrow(r) == 0) r <- tab_resultados %>% dplyr::filter(Condicao == cond) %>% dplyr::slice(1)
+  if (nrow(r) == 0) return(NULL)
   r
 }
 r_mci  <- linha_cond("MCI")
 r_dem  <- linha_cond("Demencia")
 r_pd   <- linha_cond("Parkinson")
 
-paragrafo <- paste0(
-  "Analise de sensibilidade - modelo de multiplos limiares (Steinhauser et al., ",
-  "2016). Para verificar se os achados principais se mantem quando se aproveitam ",
-  "simultaneamente todas as estimativas de todos os pontos de corte (em vez de ",
-  "selecionar uma unica estimativa por estudo), ajustou-se o modelo multinivel de ",
-  "multiplos limiares (diagmeta, modelo CICS/CS, equalvar = FALSE, distribuicao ",
-  "logistica) a Q1 (MCI e demencia separadamente) e a Q2 (Parkinson). ",
-  "O modelo convergiu para Parkinson (k = ", r_pd$k_estimativas, " estimativas, ",
-  r_pd$k_estudos, " estudos) e para MCI usando apenas estimativas com dados diretos ",
-  "(k = ", r_mci$k_estimativas, "), mas nao convergiu para MCI e demencia com o ",
-  "conjunto completo de estimativas: os pontos de corte provem de subpopulacoes ",
-  "distintas (analfabetos, 4-12 anos, >12 anos) e nao formam uma sequencia ",
-  "monotonica unica, violando o pressuposto do modelo. Para essas condicoes, a ",
-  "analise de multiplos limiares foi substituida pela meta-regressao com o tipo de ",
-  "corte como moderador (Analise 2), que ja explora toda a informacao disponivel. ",
-  "Onde convergiu, o ponto de corte otimo (MCI: ", round(r_mci$Corte_otimo_MoCA, 1),
-  " - extrapolado abaixo do menor corte observado, corte observado mais proximo = ",
-  r_mci$Corte_observado_mais_proximo,
-  "; Parkinson: ", round(r_pd$Corte_otimo_MoCA, 1),
-  " na escala do MoCA) reproduz a faixa recomendada pela literatura (cortes mais ",
-  "baixos para menor escolaridade), e a sensibilidade/especificidade no corte ",
-  "otimo (MCI: ", round(r_mci$Sens_pct, 1), "% / ", round(r_mci$Espec_pct, 1),
-  "%; Parkinson: ", round(r_pd$Sens_pct, 1), "% / ", round(r_pd$Espec_pct, 1),
-  "%) e compativel com o ponto sumario do modelo bivariado. A falencia do corte ",
-  "fixo <26 e a superioridade dos cortes estratificados por escolaridade se ",
-  "mantem. Excluindo as estimativas reconstruidas (analise de sensibilidade) os ",
-  "resultados nao se alteram de forma material. AUC do modelo de multiplos ",
-  "limiares: MCI = ", round(r_mci$AUC, 3),
-    ", Parkinson = ", round(r_pd$AUC, 3), ". ",
-    "A falha de convergencia do MML para Demencia e a extrapolacao para MCI ",
-    "reforcam empiricamente a tese central: a heterogeneidade educacional ",
-    "brasileira quebra os modelos de limiar continuo, exigindo que a acuracia ",
-    "seja modelada via meta-regressao com estratificacao por escolaridade ",
-      "(Analise 2)."
+fmt_pd <- if (!is.null(r_pd) && isTRUE(r_pd$Convergiu)) {
+  paste0(
+    "The MML converged for Parkinson's disease (Q2; ", r_pd$k_estimativas,
+    " estimates from ", r_pd$k_estudos, " cohorts), yielding an optimal cutoff of ",
+    round(r_pd$Corte_otimo_MoCA, 1), " points (sensitivity ", round(r_pd$Sens_pct, 1),
+    "%, specificity ", round(r_pd$Espec_pct, 1), "%; AUC ", round(r_pd$AUC, 3),
+    ")."
   )
+} else {
+  "The MML did not converge for Parkinson's disease."
+}
+
+fmt_nao_conv <- paste0(
+  "The MML did not converge for MCI or dementia with the full set of estimates: ",
+  "cutoffs come from distinct educational subpopulations (illiterate, 4-12 years, ",
+  ">12 years) and do not form a single monotonic sequence, violating the ",
+  "continuous-threshold assumption. ",
+  if (!is.null(r_dem)) {
+    paste0("For dementia (", r_dem$k_estimativas, " estimates from ",
+           r_dem$k_estudos, " cohorts), the non-converged model output is retained ",
+           "in the result table for transparency only and must not be cited as a ",
+           "summary estimate. ")
+  } else "",
+  "For these conditions, threshold heterogeneity was addressed through ",
+  "education-stratified meta-regression (Analysis 2)."
+)
+
+fmt_extrap <- if (!is.null(r_mci) && isTRUE(r_mci$Convergiu)) {
+  paste0(
+    "For MCI, the fitted optimum (", round(r_mci$Corte_otimo_MoCA, 1),
+    "; sensitivity ", round(r_mci$Sens_pct, 1), "%, specificity ",
+    round(r_mci$Espec_pct, 1), "%) lies below the lowest observed cutoff (",
+    r_mci$Corte_observado_mais_proximo, ") and is interpreted only as a parametric ",
+    "caution, not a clinically applicable threshold."
+  )
+} else {
+  paste0(
+    "An earlier draft reported a parametric MCI optimum of 9.5 points (sensitivity ",
+    "80.4%, specificity 98.6%) despite the lowest empirical cutoff being 21.0; ",
+    "because the current model does not converge for MCI, that extrapolation is ",
+    "discussed solely as a methodological caution in the Discussion."
+  )
+}
+
+paragrafo <- paste0(
+  "Sensitivity analysis - multiple-thresholds model (Steinhauser et al., 2016). ",
+  "To assess the findings when all cutoff-sensitivity-specificity triplets are ",
+  "used simultaneously (rather than selecting one estimate per study), the ",
+  "multilevel multiple-thresholds model (diagmeta, CICS/CS, equalvar = FALSE, ",
+  "logistic distribution) was fitted separately to Q1 (MCI and dementia) and Q2 ",
+  "(Parkinson's disease). ", fmt_pd, " ", fmt_nao_conv, " ", fmt_extrap, " ",
+  "Where the model converged, the optimized threshold falls within the range ",
+  "recommended in the literature (lower cutoffs for lower education) and the ",
+  "corresponding sensitivity/specificity is compatible with the bivariate ",
+  "summary point. The failure of the fixed <26 cutoff and the advantage of ",
+  "education-stratified thresholds are unchanged. Excluding reconstructed 2x2 ",
+  "tables as a sensitivity analysis did not materially alter the results. ",
+  "The non-convergence for Q1 reinforces the central conclusion: educational ",
+  "heterogeneity in Brazilian older adults violates continuous-threshold ",
+  "modeling and requires education-stratified analysis."
+)
 
 readr::write_file(paragrafo, "outputs_mml/06_paragrafo_resultados.txt")
 cat("\nParagrafo salvo: outputs_mml/06_paragrafo_resultados.txt\n")

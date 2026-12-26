@@ -15,6 +15,19 @@
 #    `elegivel_bivariado = FALSE` para transparencia.
 #  * Correcao de continuidade 0,5 e aplicada SOMENTE quando ha celula zero,
 #    e apenas para o ajuste dos modelos (as contagens brutas sao preservadas).
+#  * Harmonizacao de coortes (12 publicacoes -> 9 cohortes unicas):
+#      Cluster A (Jundiai, N=136): Cecato 2014 (Estudo 9) + Martinelli & Cecato
+#        2014 (Estudo 44) + Cecato 2016 (Estudo 1) -> prefixo Martinelli2014.
+#        Cecato2014_9.1/9.2 sao duplicatas exatas de Martinelli2014_44.1/44.2.
+#        Cecato2016_1.1 (AD vs MCI, <20.5, N=97) e um contraste de gravidade,
+#        fora da definicao de rastreio caso vs controle saudavel do Q1 -> nao
+#        entra na base analitica. Cecato2016_1.2 (MCI vs HC, <24.5, N=83) e
+#        limiar quase identico ao mesmo contraste de Martinelli2014_44.1
+#        (<25.0, N=84); mantem-se apenas 44.1 para evitar dupla contagem dos
+#        mesmos participantes (swap 24.5 <-> 25.0 e uma sensibilidade opcional).
+#      Cluster B (Recife, N=229): Pinto 2019a (Estudo 7) + Pinto 2019b
+#        (Estudo 2) -> prefixo Pinto2019a (6 estimativas estratificadas).
+#    A tabela auditativa e gravada em outputs/00_harmonizacao_coortes.csv.
 # =============================================================================
 
 suppressPackageStartupMessages({
@@ -195,6 +208,23 @@ resumo_base <- dados %>%
   arrange(questao, condicao, tipo_corte_grupo)
 
 write_excel_csv(resumo_base, file.path(dir_outputs, "00_resumo_base.csv"))
+
+# Tabela auditativa de harmonizacao 12 publicacoes -> 9 coortes
+harmonizacao <- tibble::tribble(
+  ~Coorte_analitica, ~Publicacoes, ~N_coorte, ~Efeito_no_numero_de_coortes, ~Decisao_estimativas,
+  "Martinelli2014", "Cecato 2014 (Estudo 9); Martinelli & Cecato 2014 (Estudo 44); Cecato 2016 (Estudo 1)", 136, -2,
+  "Preservadas: Martinelli2014_Est44.1/44.2/44.3. Descartadas duplicatas exatas: Cecato2014_9.1/9.2 (37/3/8/36 N=84; 51/0/1/39 N=91). Cecato2016_1.1 (AD vs MCI, <20.5, N=97): excluida por contraste de gravidade fora do Q1. Cecato2016_1.2 (MCI vs HC, <24.5, N=83): excluida por sobreposicao quase identica com 44.1 (<25.0, N=84) para evitar dupla contagem.",
+  "Pinto2019a", "Pinto 2019a (Estudo 7); Pinto 2019b (Estudo 2)", 229, -1,
+  "Preservadas: 6 estimativas estratificadas Pinto2019a_Est7.1-7.6. Pinto 2019b mantida apenas como avaliacao QUADAS-3 por publicacao.",
+  "Memoria2013", "Memoria et al. 2013 (Estudo 3)", 112, 0, "Coorte independente (3 estimativas).",
+  "Almeida2019", "Almeida et al. 2019 (Estudo 4)", 89, 0, "Coorte independente (2 estimativas).",
+  "Breder2017", "Breder et al. 2017 (Estudo 5)", 43, 0, "Coorte independente (2 estimativas); excluida do pool quantitativo principal por padrao-ouro DADS.",
+  "Cesar2019", "Cesar et al. 2019 (Estudo 6)", 630, 0, "Coorte independente (7 estimativas; 630 recrutados / 630 analisados; 487 na 2x2 principal).",
+  "Brandao2023", "Brandao et al. 2023 (Estudo 8)", 69, 0, "Coorte independente (4 estimativas).",
+  "Sobreira2015", "Sobreira et al. 2015 (Estudo 10)", 79, 0, "Coorte independente (2 estimativas).",
+  "Maduro2025", "Maduro et al. 2025 (Estudo 43)", 90, 0, "Coorte independente (2 estimativas)."
+)
+write_excel_csv(harmonizacao, file.path(dir_outputs, "00_harmonizacao_coortes.csv"))
 
 if (interactive()) {
   print(resumo_base, n = 50)

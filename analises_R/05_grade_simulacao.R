@@ -11,21 +11,25 @@
 #  * As estimativas de sensibilidade e especificidade vem das PROJECOES da
 #    meta-regressao (Analise 2). Isso permite comparar cenarios que quase nao
 #    existem na literatura (ex.: baixa escolaridade + corte estratificado).
-#  * Prevalencias fixadas a priori, como no protocolo e no GRADE-DTA:
+#  * Prevalencias hipoteticas para ilustracao decision-analitica (a confirmar
+#    contra o protocolo PROSPERO CRD420261410498; ver comentario 33 do revisor):
 #       MCI = 20% (200 casos / 1.000)  |  Demencia = 10% (100 casos / 1.000)
 #    A prevalencia NAO muda a sens/espec; muda apenas VPP/VPN e o numero de
-#    falsos positivos.
+#    falsos positivos. Inclui-se uma analise de sensibilidade as prevalencias
+#    (MCI 10-30%; Demencia 5-20%).
 #  * As projecoes sao EXTRAPOLACOES do modelo, nao estimativas observadas.
 #    Por isso o script tambem monta uma tabela de "ancoras empiricas" com os
 #    pools que de fato existem nos dados (Analise 1 + Analise 3).
-#  * Nao ha rating GRADE calculado aqui: a coluna `Certeza_GRADE` apenas
-#    reproduz a avaliacao qualitativa do manuscrito (MCI = Baixa;
-#    Demencia = Moderada a baixa) para facilitar a montagem da tabela SoF.
+#  * Nao ha rating GRADE calculado aqui: a coluna `Certeza_GRADE` reproduz a
+#    avaliacao qualitativa revisada do manuscrito (LOW / Baixa para MCI e
+#    Demencia, conforme comentario 45 de Gisele Sampaio Silva), dada a alta
+#    taxa de risco de vies (12/12 publicacoes) e indirecao.
 #
 # Saidas:
 #   outputs/05_grade_cenarios.csv        (SoF model-based, 8 linhas)
 #   outputs/05_grade_comparacao.csv      (contrastes absolutos entre cenarios)
 #   outputs/05_grade_ancoras.csv         (pools observados, mesma simulacao)
+#   outputs/05_sensibilidade_prevalencia.csv (sensibilidade 20%/10%)
 #   outputs/fig_05_grade_composicao.png  (TP/FN/FP/TN por 1.000)
 #   outputs/fig_05_grade_fp.png          (falsos positivos com IC 95%)
 # =============================================================================
@@ -65,7 +69,7 @@ simular_cenario <- function(sens, spec, prev, n = 1000,
   )
 }
 
-# Prevalencias do protocolo (GRADE-DTA)
+# Prevalencias hipoteticas de referencia (a verificar no PROSPERO; comentario 33)
 prev_por_cond <- c("MCI" = 0.20, "Demência" = 0.10)
 
 # -----------------------------------------------------------------------------
@@ -87,7 +91,8 @@ tab_grade <- purrr::pmap_dfr(
   mutate(
     Fonte = "Projecao da meta-regressao (Analise 2)",
     # Reproduz a avaliacao qualitativa do manuscrito; NAO e calculada aqui.
-    Certeza_GRADE = if_else(condicao == "MCI", "Baixa", "Moderada a baixa")
+    # LOW uniforme para MCI e Demencia (revisao solicitada por Gisele, comentario 45)
+    Certeza_GRADE = "Baixa"
   ) %>%
   group_by(condicao) %>%
   mutate(FP_excedente_vs_melhor = FP - min(FP)) %>%
@@ -307,5 +312,28 @@ p5b <- ggplot(d_fp, aes(x = Escolaridade, y = FP, colour = tipo_corte_grupo,
   tema_relatorio()
 
 ggsave("outputs/fig_05_grade_fp.png", p5b, width = 9, height = 5.2, dpi = 300)
+
+# -----------------------------------------------------------------------------
+# 7. Sensibilidade as prevalencias hipoteticas (comentario 33)
+# -----------------------------------------------------------------------------
+prev_grid <- tibble::tibble(
+  condicao = rep(c("MCI", "Demência"), each = 3),
+  prev_var = c(0.10, 0.20, 0.30, 0.05, 0.10, 0.20)
+)
+base_cen <- tab_grade %>%
+  filter(Escolaridade == "Incluiu <4 anos/analfabetos",
+         tipo_corte_grupo == "Fixo <26") %>%
+  select(condicao, Sens_pct, Espec_pct)
+
+tab_prev_sens <- dplyr::left_join(prev_grid, base_cen, by = "condicao") %>%
+  purrr::pmap_dfr(function(condicao, prev_var, Sens_pct, Espec_pct) {
+    simular_cenario(Sens_pct, Espec_pct, prev_var) %>%
+      mutate(condicao = condicao, Cenario_base = "Incluiu <4 anos + Fixo <26")
+  }) %>%
+  select(condicao, Cenario_base, Prevalencia_pct, Sens_pct, Espec_pct,
+         TP, FN, FP, TN, VPP_pct, VPN_pct)
+salvar_csv(tab_prev_sens, "05_sensibilidade_prevalencia.csv")
+cat("\n--- Sensibilidade a prevalencia ---\n")
+print(as.data.frame(tab_prev_sens), row.names = FALSE, digits = 1)
 
 cat("\n[OK] Analise 5 concluida.\n")

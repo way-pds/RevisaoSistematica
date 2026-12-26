@@ -26,6 +26,7 @@
 #   outputs/02_meta_regressao_modelos.csv
 #   outputs/02_predicoes_cenarios.csv
 #   outputs/02_contrastes_intraestudo.csv
+#   outputs/02_estudos_meta_regressao.csv   (k=5 estudos / 19 estimativas)
 #   outputs/fig_02_meta_regressao.png
 # =============================================================================
 
@@ -45,6 +46,16 @@ d_q1 <- q1_amplo %>%
     yi_s = log(tp_c / fn_c), vi_s = 1 / tp_c + 1 / fn_c,
     yi_e = log(tn_c / fp_c), vi_e = 1 / tn_c + 1 / fp_c
   )
+
+# Auditoria do conjunto de estudos/estimativas (comentarios 12 e 30 do revisor)
+tab_estudos_mr <- d_q1 %>%
+  dplyr::group_by(estudo, condicao, educ_cat, educ_bin) %>%
+  dplyr::summarise(k_estimativas = dplyr::n(),
+                   ids = paste(id, collapse = "; "), .groups = "drop") %>%
+  dplyr::arrange(estudo, condicao)
+salvar_csv(tab_estudos_mr, "02_estudos_meta_regressao.csv")
+cat("Meta-regressao: k =", dplyr::n_distinct(d_q1$estudo), "estudos /",
+    nrow(d_q1), "estimativas (limite convencional: ~10 estudos)\n")
 
 # -----------------------------------------------------------------------------
 # 2. Ajuste dos modelos

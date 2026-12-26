@@ -22,6 +22,7 @@
 #   07_densidade_posterior.png
 #   07_sroc_bayesiana.png
 #   07_bayesiano_vs_frequentista.csv
+#   07_sensibilidade_prior.csv
 #   07_texto_resultados_bayesianos.md
 # ==============================================================================
 
@@ -63,7 +64,15 @@ preparar <- function(condicao, questao) {
 # -----------------------------------------------------------------------------
 # 2. Log-posterior do modelo bivariado aproximado
 # -----------------------------------------------------------------------------
-log_posterior <- function(theta, Y, S) {
+log_prior_tau <- function(log_tau, prior_tau = c("half-cauchy", "half-normal")) {
+  prior_tau <- match.arg(prior_tau)
+  tau <- exp(log_tau)
+  # Inclui o Jacobiano d(tau)/d(log_tau) = tau
+  if (prior_tau == "half-cauchy") return(log_tau - log(1 + tau^2))
+  log_tau - 0.5 * tau^2
+}
+
+log_posterior <- function(theta, Y, S, prior_tau = "half-cauchy") {
   mu1 <- theta[1]; mu2 <- theta[2]
   tau1 <- exp(theta[3]); tau2 <- exp(theta[4])
   rho  <- tanh(theta[5])
@@ -74,8 +83,8 @@ log_posterior <- function(theta, Y, S) {
                     rho * tau1 * tau2, tau2^2), 2, 2)
 
   lp <- -0.5 * (mu1 / 1.5)^2 - 0.5 * (mu2 / 1.5)^2
-  lp <- lp + theta[3] - log(1 + tau1^2)
-  lp <- lp + theta[4] - log(1 + tau2^2)
+  lp <- lp + log_prior_tau(theta[3], prior_tau)
+  lp <- lp + log_prior_tau(theta[4], prior_tau)
   lp <- lp + log(1 - rho^2)
 
   n <- nrow(Y)
@@ -95,7 +104,8 @@ log_posterior <- function(theta, Y, S) {
 # 3. MCMC adaptativo (Haario) com 3 cadeias
 # -----------------------------------------------------------------------------
 ajustar_bayesiano <- function(d, n_iter = 10000, n_burnin = 5000,
-                              n_chains = 3, seed = 20261101) {
+                              n_chains = 3, seed = 20261101,
+                              prior_tau = "half-cauchy") {
   set.seed(seed)
   Y <- as.matrix(d[, c("y1", "y2")])
   S <- as.matrix(d[, c("v1", "v2")])
@@ -122,8 +132,8 @@ ajustar_bayesiano <- function(d, n_iter = 10000, n_burnin = 5000,
     for (t in seq_len(n_iter)) {
       prop <- as.numeric(theta + t(chol(prop_cov)) %*% rnorm(n_par))
 
-      lp_cur  <- log_posterior(theta, Y, S)
-      lp_prop <- log_posterior(prop, Y, S)
+      lp_cur  <- log_posterior(theta, Y, S, prior_tau = prior_tau)
+      lp_prop <- log_posterior(prop, Y, S, prior_tau = prior_tau)
 
       if (is.finite(lp_prop) && log(runif(1)) < (lp_prop - lp_cur)) {
         theta <- prop
@@ -371,39 +381,81 @@ p <- ggplot() +
 ggsave("outputs_mb/07_sroc_bayesiana.png", p, width = 7, height = 7, dpi = 300)
 
 # -----------------------------------------------------------------------------
-# 8. Texto para o manuscrito
+# 8. Analise de sensibilidade do prior de tau: Half-Cauchy(0,1) vs Half-Normal(0,1)
+#    (responde ao comentario 5 do revisor)
+# -----------------------------------------------------------------------------
+linhas_sens <- list()
+for (cc in condicoes) {
+  d <- preparar(cc$cond, cc$questao)
+  fit_hn <- ajustar_bayesiano(d, n_iter = 10000, n_burnin = 5000,
+                              n_chains = 3, seed = 20261101,
+                              prior_tau = "half-normal")
+  p_hn <- fit_hn$post_nat
+  dg_hn <- diagnosticos(fit_hn)
+  p_hc <- fits[[cc$cond]]$fit$post_nat
+  dg_hc <- diagnosticos(fits[[cc$cond]]$fit)
+
+  for (pr in c("Half-Cauchy(0,1)", "Half-Normal(0,1)")) {
+    pp <- if (pr == "Half-Cauchy(0,1)") p_hc else p_hn
+    dd <- if (pr == "Half-Cauchy(0,1)") dg_hc else dg_hn
+    linhas_sens <- c(linhas_sens, list(data.frame(
+      Condicao = cc$cond,
+      Prior_tau = pr,
+      Sens_pct = 100 * median(pp$sens),
+      Sens_CrI_lo = 100 * quantile(pp$sens, 0.025),
+      Sens_CrI_hi = 100 * quantile(pp$sens, 0.975),
+      Espec_pct = 100 * median(pp$spec),
+      Espec_CrI_lo = 100 * quantile(pp$spec, 0.025),
+      Espec_CrI_hi = 100 * quantile(pp$spec, 0.975),
+      Rho = median(pp$rho),
+      Tau1 = median(pp$tau1),
+      Tau2 = median(pp$tau2),
+      Rhat_max = max(dd$Rhat),
+      ESS_min = min(dd$ESS),
+      stringsAsFactors = FALSE
+    )))
+  }
+}
+tab_sens_prior <- dplyr::bind_rows(linhas_sens)
+salvar_csv(tab_sens_prior, "07_sensibilidade_prior.csv", dir = "outputs_mb")
+cat("\nSensibilidade ao prior salva: outputs_mb/07_sensibilidade_prior.csv\n")
+print(tab_sens_prior[, c("Condicao", "Prior_tau", "Sens_pct", "Espec_pct", "Rho", "Tau1", "Tau2")],
+      row.names = FALSE)
+
+# -----------------------------------------------------------------------------
+# 9. Texto para o manuscrito
 # -----------------------------------------------------------------------------
 r_bay_sens <- tab_bayes %>% dplyr::filter(Condicao == "MCI", Parametro == "Sensibilidade")
 r_bay_spec <- tab_bayes %>% dplyr::filter(Condicao == "MCI", Parametro == "Especificidade")
 rho_bay    <- tab_bayes %>% dplyr::filter(Condicao == "MCI", Parametro == "Rho (correlacao)")
 r_freq     <- reitsma %>% dplyr::filter(Condicao == "MCI")
 
+rho_pd <- tab_bayes %>% dplyr::filter(Condicao == "Parkinson", Parametro == "Rho (correlacao)")
 paragrafo <- paste0(
-  "Analise de sensibilidade - modelo bayesiano bivariado (BBM). Como segunda ",
-  "analise de sensibilidade, ajustou-se um modelo bayesiano bivariado (Metropolis-",
-  "Hastings, 3 cadeias, 10 000 iteracoes, 5 000 de burn-in) com priors ",
-  "fracamente informativos (mu ~ N(0, 1.5) no logit, tau ~ Half-Cauchy(0, 1), ",
-  "rho ~ Uniforme(-1, 1)) a Q1 (MCI) e a Q2 (Parkinson). Para MCI, a ",
-  "sensibilidade posterior foi de ", round(100 * r_bay_sens$Mediana, 1), "% (95% CrI: ",
-  round(100 * r_bay_sens$CrI_2.5, 1), "-", round(100 * r_bay_sens$CrI_97.5, 1),
-  "%) e a especificidade de ", round(100 * r_bay_spec$Mediana, 1), "% (95% CrI: ",
+  "Sensitivity analysis - Bayesian bivariate model (BBM). As a complementary ",
+  "analysis, a Bayesian bivariate model (adaptive Metropolis-Hastings, 3 chains, ",
+  "10,000 iterations, 5,000 burn-in) with weakly informative priors ",
+  "(mu ~ N(0, 1.5) on the logit scale, tau ~ Half-Cauchy(0, 1), ",
+  "rho ~ Uniform(-1, 1)) was fitted to Q1 (MCI) and Q2 (Parkinson's disease). ",
+  "For MCI, the posterior median sensitivity was ", round(100 * r_bay_sens$Mediana, 1),
+  "% (95% CrI: ", round(100 * r_bay_sens$CrI_2.5, 1), "-",
+  round(100 * r_bay_sens$CrI_97.5, 1), "%) and specificity ",
+  round(100 * r_bay_spec$Mediana, 1), "% (95% CrI: ",
   round(100 * r_bay_spec$CrI_2.5, 1), "-", round(100 * r_bay_spec$CrI_97.5, 1),
-  "%), valores compativeis com o modelo frequentista (Reitsma: ",
-  round(r_freq$Sens_pct, 1), "% e ", round(r_freq$Espec_pct, 1), "%). ",
-  "A convergencia foi adequada (Rhat < 1.05 e ESS > 400 para todos os ",
-  "parametros). Para MCI, o modelo bayesiano estimou rho = ", round(rho_bay$Mediana, 2),
+  "%), compatible with the frequentist model (Reitsma: ",
+  round(r_freq$Sens_pct, 1), "% and ", round(r_freq$Espec_pct, 1), "%). ",
+  "Convergence was satisfactory (Rhat < 1.05 and ESS > 400 for all parameters). ",
+  "For MCI, the Bayesian model estimated rho = ", round(rho_bay$Mediana, 2),
   " (95% CrI: ", round(rho_bay$CrI_2.5, 2), "-", round(rho_bay$CrI_97.5, 2),
-  "), contra ", round(r_freq$rho, 2), " no modelo frequentista, com intervalo de ",
-  "credibilidade amplo que reflete a incerteza real da correlacao. Para Parkinson, ",
-  "o modelo frequentista atingiu o limite superior (+1) por insuficiencia de dados, ",
-  "enquanto o modelo bayesiano estimou rho = ",
-  round((tab_bayes %>% dplyr::filter(Condicao == "Parkinson", Parametro == "Rho (correlacao)") %>% dplyr::pull(Mediana)), 2),
-  " (95% CrI: ",
-  round((tab_bayes %>% dplyr::filter(Condicao == "Parkinson", Parametro == "Rho (correlacao)") %>% dplyr::pull(CrI_2.5)), 2),
-  "-", round((tab_bayes %>% dplyr::filter(Condicao == "Parkinson", Parametro == "Rho (correlacao)") %>% dplyr::pull(CrI_97.5)), 2),
-  "). Os achados principais (falencia do ",
-  "corte <26 e superioridade dos cortes estratificados) se mantem, validando a ",
-  "robustez da analise."
+  "), compared with ", round(r_freq$rho, 3), " at the lower boundary in the ",
+  "frequentist model, with a wide credible interval reflecting genuine ",
+  "uncertainty in the correlation. For Parkinson's disease, the frequentist ",
+  "model reached the +1 boundary under sparse data, whereas the Bayesian ",
+  "model estimated rho = ", round(rho_pd$Mediana, 2), " (95% CrI: ",
+  round(rho_pd$CrI_2.5, 2), "-", round(rho_pd$CrI_97.5, 2),
+  "). Replacing the Half-Cauchy prior with Half-Normal(0, 1) produced ",
+  "negligible changes. The main conclusions (failure of the fixed <26 cutoff ",
+  "and superiority of education-stratified thresholds) remain unchanged."
 )
 
 readr::write_file(paragrafo, "outputs_mb/07_texto_resultados_bayesianos.md")

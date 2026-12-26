@@ -40,7 +40,7 @@ tab_desc <- corte_26 %>%
     Incluida_modelo = elegivel_bivariado,
     Motivo_exclusao = if_else(
       elegivel_bivariado, "",
-      "Sem controles (FP=0, TN=0): nÃƒÆ’Ã†â€™Ãƒâ€ Ã¢â‚¬â„¢ÃƒÆ’Ã¢â‚¬Å¡Ãƒâ€šÃ‚Â£o informa especificidade"
+      "No controls (FP=0, TN=0): specificity not estimable"
     )
   ) %>%
   select(id, estudo, populacao, corte, tipo_corte_raw, educ_cat,
@@ -50,7 +50,7 @@ tab_desc <- corte_26 %>%
 
 salvar_csv(tab_desc, "03_corte26_descritivo.csv", dir = "outputs_mbva")
 
-cat("\n================ ANALISE 3 ÃƒÆ’Ã†â€™Ãƒâ€šÃ‚Â¢ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â€šÂ¬Ã…Â¡Ãƒâ€šÃ‚Â¬ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¬Ãƒâ€šÃ‚Â CORTE FIXO <26 ================\n")
+cat("\n================ ANALYSIS 3: FIXED CUTOFF <26 ================\n")
 print(as.data.frame(tab_desc), row.names = FALSE, digits = 1)
 cat("\nEstimativas elegiveis:", nrow(d26), "| Estudos:", n_distinct(d26$estudo), "\n")
 
@@ -77,7 +77,7 @@ fit_biv <- ajustar_reitsma(d26)
 # Referencia Q1 (todos os cortes) para comparacao
 fit_ref <- ajustar_reitsma(q1_amplo %>% filter(elegivel_bivariado))
   tab_ref <- extrair_reitsma(fit_ref, "Q1 - all cutoffs (reference)", "Combinado") %>%
-  mutate(Metodo = "Reitsma bivariado (REML)")
+  mutate(Metodo = "Reitsma bivariate (REML)")
 
 # Empilha com colunas comuns
 tab_modelos <- bind_rows(
@@ -86,9 +86,9 @@ tab_modelos <- bind_rows(
   tab_ref %>% mutate(across(any_of(c("rho","I2_Zhou_pct")), as.numeric))
 ) %>%
   mutate(Nota = case_when(
-    str_detect(Modelo, "Reitsma") ~ "k=3: rho no limite; usar apenas como sensibilidade.",
-    str_detect(Modelo, "univariado") ~ "NÃƒÆ’Ã†â€™Ãƒâ€ Ã¢â‚¬â„¢ÃƒÆ’Ã¢â‚¬Å¡Ãƒâ€šÃ‚Â£o modela a correlaÃƒÆ’Ã†â€™Ãƒâ€ Ã¢â‚¬â„¢ÃƒÆ’Ã¢â‚¬Å¡Ãƒâ€šÃ‚Â§ÃƒÆ’Ã†â€™Ãƒâ€ Ã¢â‚¬â„¢ÃƒÆ’Ã¢â‚¬Å¡Ãƒâ€šÃ‚Â£o entre sens e espec; IC de Knapp-Hartung.",
-    TRUE ~ "ReferÃƒÆ’Ã†â€™Ãƒâ€ Ã¢â‚¬â„¢ÃƒÆ’Ã¢â‚¬Å¡Ãƒâ€šÃ‚Âªncia da Q1 (todos os tipos de corte)."
+    str_detect(Modelo, "Reitsma") ~ "k=3: rho at boundary; sensitivity analysis only.",
+    str_detect(Modelo, "univariado") ~ "Does not model the correlation between sensitivity and specificity; Knapp-Hartung CI.",
+    TRUE ~ "Q1 reference (all cutoff strategies)."
   ))
 
 salvar_csv(tab_modelos, "03_corte26_modelos.csv", dir = "outputs_mbva")

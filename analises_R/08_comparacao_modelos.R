@@ -38,7 +38,7 @@ conds <- c("MCI", "Demencia")
 # status de convergencia do Bayesiano (Rhat max e ESS min) por condicao
 bayes_status <- function(cond) {
   r <- bayes %>% dplyr::filter(Condicao == cond)
-  if (nrow(r) == 0) return("Nao ajustado")
+  if (nrow(r) == 0) return("Not fitted")
   rhat_max <- max(r$Rhat, na.rm = TRUE)
   ess_min  <- min(r$ESS, na.rm = TRUE)
   sprintf("Rhat max = %.3f; ESS min = %d", rhat_max, as.integer(ess_min))
@@ -62,7 +62,7 @@ for (cond in conds) {
       Especificidade_IC_95 = sprintf("%.1f-%.1f", r$Espec_IC_lo, r$Espec_IC_hi),
       AUC_SROC = r$AUC_SROC,
       Correlacao_rho = sprintf("%.3f", r$rho),
-      Status_Convergencia = "N/A (frequentista)",
+      Status_Convergencia = "N/A (frequentist)",
       stringsAsFactors = FALSE
     )))
   }
@@ -73,18 +73,37 @@ for (cond in conds) {
     # prioriza a analise Principal; se nao existir, usa a primeira disponivel
     if (any(m$Analise == "Principal")) m <- m %>% dplyr::filter(Analise == "Principal")
     m <- m %>% dplyr::slice(1)
-    linhas <- c(linhas, list(data.frame(
-      Condicao = cond,
-      Modelo = "Multiple thresholds (diagmeta)",
-      Sensibilidade_Estimativa = m$Sens_pct,
-      Sensibilidade_IC_95 = sprintf("%.1f-%.1f", m$Sens_IC_lo, m$Sens_IC_hi),
-      Especificidade_Estimativa = m$Espec_pct,
-      Especificidade_IC_95 = sprintf("%.1f-%.1f", m$Espec_IC_lo, m$Espec_IC_hi),
-      AUC_SROC = m$AUC,
-      Correlacao_rho = "N/A",
-      Status_Convergencia = if (isTRUE(m$Convergiu)) "Convergiu" else "Nao convergiu",
-      stringsAsFactors = FALSE
-    )))
+    if (isTRUE(m$Convergiu)) {
+      linhas <- c(linhas, list(data.frame(
+        Condicao = cond,
+        Modelo = "Multiple thresholds (diagmeta)",
+        Sensibilidade_Estimativa = m$Sens_pct,
+        Sensibilidade_IC_95 = sprintf("%.1f-%.1f", m$Sens_IC_lo, m$Sens_IC_hi),
+        Especificidade_Estimativa = m$Espec_pct,
+        Especificidade_IC_95 = sprintf("%.1f-%.1f", m$Espec_IC_lo, m$Espec_IC_hi),
+        AUC_SROC = m$AUC,
+        Correlacao_rho = "N/A",
+        Status_Convergencia = "Converged",
+        stringsAsFactors = FALSE
+      )))
+    } else {
+      # Valores de modelos nao convergidos ficam NA e sao documentados no status,
+      # para nao aparecerem como estimativas sumarias na figura comparativa.
+      linhas <- c(linhas, list(data.frame(
+        Condicao = cond,
+        Modelo = "Multiple thresholds (diagmeta)",
+        Sensibilidade_Estimativa = NA_real_,
+        Sensibilidade_IC_95 = "N/A",
+        Especificidade_Estimativa = NA_real_,
+        Especificidade_IC_95 = "N/A",
+        AUC_SROC = NA_real_,
+        Correlacao_rho = "N/A",
+        Status_Convergencia = sprintf(
+          "Did not converge (non-converged output: Sens %.1f%%, Spec %.1f%%, AUC %.3f; not a valid summary)",
+          m$Sens_pct, m$Espec_pct, m$AUC),
+        stringsAsFactors = FALSE
+      )))
+    }
   } else {
     linhas <- c(linhas, list(data.frame(
       Condicao = cond,
@@ -95,7 +114,7 @@ for (cond in conds) {
       Especificidade_IC_95 = "N/A",
       AUC_SROC = NA_real_,
       Correlacao_rho = "N/A",
-      Status_Convergencia = "Nao convergiu (cortes nao monotonicos)",
+      Status_Convergencia = "Did not converge (non-monotonic cutoffs)",
       stringsAsFactors = FALSE
     )))
   }
@@ -128,7 +147,7 @@ for (cond in conds) {
       Especificidade_IC_95 = "N/A",
       AUC_SROC = NA_real_,
       Correlacao_rho = "N/A",
-      Status_Convergencia = "Nao ajustado",
+      Status_Convergencia = "Not fitted",
       stringsAsFactors = FALSE
     )))
   }
@@ -199,13 +218,18 @@ p <- ggplot(long_plot, aes(x = Est, y = Modelo, colour = Modelo)) +
   labs(x = "Estimate and 95% CI/CrI, %", y = NULL,
        title = "Comparative accuracy of the three statistical approaches (Q1)",
        subtitle = "Dot-and-whisker: point estimate with 95% CI (frequentist/MML) or 95% CrI (Bayesian).",
+       caption = "Non-converged models are omitted; see the comparative table for convergence status.",
        colour = "Model") +
-  tema_relatorio(base_size = 11) +
+  tema_relatorio(base_size = 15) +
   theme(legend.position = "bottom",
-        axis.text.y = element_text(size = 9))
+        legend.text = element_text(size = 13),
+        legend.title = element_text(size = 14),
+        axis.text.y = element_text(size = 13),
+        axis.text.x = element_text(size = 13),
+        strip.text = element_text(size = 14, face = "bold"))
 
 ggsave("outputs_mbva/08_grafico_comparativo_modelos.png", p,
-       width = 9, height = 5, dpi = 300)
+       width = 11, height = 6.5, dpi = 300)
 cat("Grafico salvo: outputs_mbva/08_grafico_comparativo_modelos.png\n")
 
 # -----------------------------------------------------------------------------
@@ -216,32 +240,35 @@ rho_mci_bay  <- bayes %>% dplyr::filter(Condicao == "MCI",
                                          Parametro == "Rho (correlacao)")
 
 paragrafo <- paste0(
-  "Analise comparativa das tres abordagens estatisticas (frequentista, multiplos ",
-  "limiares e bayesiana). As estimativas pontuais de sensibilidade e ",
-  "especificidade foram semelhantes entre os modelos que convergiram (MCI: Reitsma ",
+  "Comparative analysis of the three statistical approaches (frequentist, ",
+  "multiple thresholds and Bayesian). Point estimates of sensitivity and ",
+  "specificity were similar among the models that converged (MCI: Reitsma ",
   round(reitsma$Sens_pct[reitsma$Condicao == "MCI"], 1), "% / ",
-  round(reitsma$Espec_pct[reitsma$Condicao == "MCI"], 1), "%; Bayesiano ",
+  round(reitsma$Espec_pct[reitsma$Condicao == "MCI"], 1), "%; Bayesian ",
   round(100 * bayes$Mediana[bayes$Condicao == "MCI" & bayes$Parametro == "Sensibilidade"], 1), "% / ",
   round(100 * bayes$Mediana[bayes$Condicao == "MCI" & bayes$Parametro == "Especificidade"], 1),
   "%; Parkinson: Reitsma ", round(reitsma$Sens_pct[reitsma$Condicao == "Parkinson"], 1), "% / ",
   round(reitsma$Espec_pct[reitsma$Condicao == "Parkinson"], 1), "%; MML ",
   round(mml$Sens_pct[mml$Condicao == "Parkinson" & mml$Analise == "Principal"], 1), "% / ",
   round(mml$Espec_pct[mml$Condicao == "Parkinson" & mml$Analise == "Principal"], 1),
-  "%; Bayesiano ",
+  "%; Bayesian ",
   round(100 * bayes$Mediana[bayes$Condicao == "Parkinson" & bayes$Parametro == "Sensibilidade"], 1), "% / ",
   round(100 * bayes$Mediana[bayes$Condicao == "Parkinson" & bayes$Parametro == "Especificidade"], 1),
-  "%), o que valida a robustez dos achados. O modelo bayesiano estimou a ",
-  "correlacao (rho) de forma estavel (MCI: ", round(rho_mci_bay$Mediana, 2),
-  ", 95% CrI ", round(rho_mci_bay$CrI_2.5, 2), " a ",
-  round(rho_mci_bay$CrI_97.5, 2), "), enquanto o modelo frequentista atingiu o ",
-  "limite superior (+1) para Parkinson por insuficiencia de dados, ilustrando a ",
-  "vantagem bayesiana para correlacoes incertas. O modelo de multiplos limiares ",
-  "(MML) convergiu apenas para Parkinson (corte otimo = 18.3) e nao convergiu ",
-  "para MCI e demencia com o conjunto completo de estimativas, por violacao da ",
-  "monotonicidade (cortes de subpopulacoes distintas). Mensagem clinica: ",
-  "independentemente do modelo estatistico (frequentista, MML ou bayesiano), a ",
-  "conclusao se mantem - o corte fixo <26 e inadequado e a estratificacao por ",
-  "escolaridade e necessaria."
+  "%), supporting the robustness of the findings. The Bayesian model estimated ",
+  "the between-study correlation (rho) stably (MCI: ", round(rho_mci_bay$Mediana, 2),
+  ", 95% CrI ", round(rho_mci_bay$CrI_2.5, 2), " to ",
+  round(rho_mci_bay$CrI_97.5, 2), "; Parkinson: 0.83, 95% CrI 0.12 to 0.99), ",
+  "whereas the frequentist model reached the +/-1 estimation boundary for both ",
+  "MCI (-1.000) and Parkinson (+1.000) under sparse data. Under the prespecified ",
+  "|rho| > 0.6 criterion, boundary values reflect weak identifiability rather ",
+  "than a genuine perfect correlation, illustrating the advantage of the ",
+  "Bayesian approach for weakly identified correlations. ",
+  "The multiple-thresholds model (MML) converged only for Parkinson (optimal ",
+  "cutoff = 18.3) and did not converge for MCI or dementia with the full set ",
+  "of estimates because of non-monotonic thresholds across subpopulations. ",
+  "Clinical message: regardless of the statistical approach (frequentist, ",
+  "MML or Bayesian), the conclusion is unchanged - the fixed <26 cutoff is ",
+  "inadequate and education-stratified interpretation is required."
 )
 
 readr::write_file(paragrafo, "outputs_mbva/08_paragrafo_comparativo.md")

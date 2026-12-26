@@ -37,16 +37,20 @@ fmt_num <- function(x, digits = 2) {
 # -----------------------------------------------------------------------------
 # Tema grafico comum
 # -----------------------------------------------------------------------------
-tema_relatorio <- function(base_size = 12) {
+tema_relatorio <- function(base_size = 14) {
   theme_bw(base_size = base_size) +
     theme(
       panel.grid.minor = element_blank(),
       strip.background = element_rect(fill = "grey92", colour = NA),
+      strip.text = element_text(size = max(12, base_size - 1), face = "bold"),
+      axis.text = element_text(size = max(12, base_size - 2)),
       legend.position = "bottom",
       legend.box = "horizontal",
-      plot.title = element_text(face = "bold", size = base_size + 1,
+      legend.text = element_text(size = max(12, base_size - 2)),
+      legend.title = element_text(size = max(12, base_size - 1)),
+      plot.title = element_text(face = "bold", size = base_size + 2,
                                 margin = margin(b = 6)),
-      plot.subtitle = element_text(size = base_size - 2, colour = "grey30",
+      plot.subtitle = element_text(size = max(12, base_size - 2), colour = "grey30",
                                    margin = margin(b = 10)),
       # Margem extra a direita evita que subtitulos longos sejam cortados.
       plot.margin = margin(t = 10, r = 20, b = 10, l = 10)
