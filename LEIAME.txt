@@ -1,0 +1,82 @@
+LEIAME — RevisaoSistematica_Projeto_Final
+=========================================
+Data da consolidacao: 2026-12-22 (America/Sao_Paulo)
+Atualizacao: 2026-12-26 (revisao Mateus Kist Ibiapino)
+Pasta definitiva: C:\Users\Pichau\OneDrive\Documentos\RevisaoSistematica_Projeto_Final
+
+ORIGEM DOS ARQUIVOS
+-------------------
+1) Repositorio Git (base original, main @ 1cbd47e "Inicializa projeto"):
+   - Conteudo preservado sem sobrescrita em: _backup_git_original/
+   - Fonte: https://github.com/way-pds/RevisaoSistematica (PUBLICO)
+
+2) Arquivos do Drive (ZIP: C:\Users\Pichau\Downloads\RevisaoSistematica-20261222T144047Z-1-001.zip):
+   - Artigo_RevisaoSistematica_MoCA_2026.docx / .txt / .bak.txt / .pre-figuras.txt
+   - Avaliacoes_QUADAS-3.docx / .txt
+   - Tabela_2x2_Meta_Analise_MoCA_BR.xlsx / Tabela_2x2_parsed.csv / Tabela_2x2_Meta_Analise_MoCA_BR.txt
+   - Artigo_GSS.pdf (+ extracoes de texto)
+   - Tabela 1_ Caracterizacao dos Estudos Incluidos na Meta-Analise (MoCA-BR).csv
+   - Manuscrito_Final_MoCA_BR.html/.md/.txt (raiz)
+   - analises_R/ (backups/ e outputs/ do Drive, incorporados)
+   - .gitignore
+
+3) Fusao de trabalho (Git + Drive, com resolucao de conflitos):
+   - Raiz desta pasta contem a versao consolidada (Git atualizado + arquivos do Drive).
+   - Em conflitos de mesmo nome, prevaleceu a versao do Drive (mais recente),
+     conforme registro em Relatorio_Revisao_45_Comentarios.md.
+
+4) Arquivos gerados na rodada 2026-12-22:
+   - Relatorio_Revisao_45_Comentarios.md (respostas aos 45 comentarios)
+   - Manuscrito_Revisado_MoCA_BR.md (manuscrito reconciliado com outputs do R)
+   - Entrega_Final_Modificacoes.md (checklist, saida do R, remanescentes, carta EN/PT)
+   - analises_R/00_run_all.R (01-09, pacotes, encoding, docs 06/07/08 + diagmeta)
+   - analises_R/09_prisma.R (fluxo PRISMA 870->229->641->550->91->81+2->12; 9 coortes; 1477; 31)
+   - analises_R/06_multiplos_limiares.R (bug Extrapolated corrigido; paragrafo EN)
+   - analises_R/05_grade_simulacao.R (GRADE Baixa uniforme; sensibilidade prevalencias)
+   - analises_R/07_modelo_bayesiano.R (sensibilidade prior Half-Normal)
+   - analises_R/08_comparacao_modelos.R (figura EN, fontes maiores)
+   - analises_R/02_meta_regressao.R (02_estudos_meta_regressao.csv, k=5/19)
+   - analises_R/R/prep_dados.R (harmonizacao 12->9 auditada) / R/utils.R (tema)
+   - analises_R/03_corte_26.R (notas EN, sem mojibake)
+   - Figuras e tabelas regeneradas em analises_R/outputs*/
+   - _logs_execucao/ (run_baseline.log, run_final.log, install_pkgs.log etc.)
+
+5) Arquivos gerados na rodada 2026-12-26 (revisao Mateus):
+   - revisor_mateus/ (pasta para materiais do revisor; ver LEIAME_la dentro)
+   - revisor_mateus/cutoff_padronizacao_lt_vs_lte.md (cutoffs < vs <=)
+   - Manuscrito v2: Artigo_RevisaoSistematica_MoCA_2026_v2.docx / .pdf
+     (marcacoes [PENDENTE-MATEUS] indicam itens que dependem da
+      reconciliacao com extracted_outcome_data_filled + decision_log)
+
+EXECUCAO (reproduzivel)
+-----------------------
+- R 4.6.2 em C:\Users\Pichau\AppData\Local\Programs\R\R-4.6.2\bin\Rscript.exe
+- Biblioteca: %LOCALAPPDATA%\R\win-library\4.6
+- Comando: cd analises_R; $env:R_LIBS_USER="..."; Rscript.exe 00_run_all.R
+- Resultado esperado: EXIT=0 (9/9 analises OK; diagmeta MCI/Demencia = nao converge, esperado)
+- Log: _logs_execucao/
+
+PENDENCIAS (nao resolvidas por falta de fonte)
+----------------------------------------------
+- Drive do Mateus (https://drive.google.com/drive/folders/1DCUUuRO1zqsFHf2ajlAxw9mqioS57ZWK)
+  retorna 404 (privada/movida). Materiais necessarios:
+  * Plano de Analise
+  * extracted_outcome_data_filled (planilha com decision_log)
+  * cutoffDTA.qmd
+  * copia de Tabela_2x2_Meta_Analise_MoCA_BR (pasta "checagem")
+  Colocar em revisor_mateus/ quando disponiveis.
+- PROSPERO CRD420261410498 (confirmar prevalencias 20%/10% pre-especificadas)
+- Suplementos A1 (checklist PRISMA-DTA 27 itens), B.3 (strings de busca), B.4
+- Citacoes validadas: MS Society, AAN, Alzheimer's Association
+- Reconciliacao de dados com Mateus (1 threshold/estudo no Reitsma, separacao
+  por escolaridade, MML so amostra total, decision_log Maduro 2025, cutoffs <=)
+- Git: branch revisao-mateus-dez2026 criada; push pendente de autenticacao
+  (token/PAT) e confirmacao da Stephanie sobre visibilidade PUBLICA do repo
+
+NOTA
+----
+- O ZIP original em Downloads NAO foi removido.
+- O backup Git original esta em _backup_git_original/ (nao sobrescrever).
+- Repositorio GitHub e PUBLICO: https://github.com/way-pds/RevisaoSistematica
+  ALERTA: manuscrito visivel publicamente. Nao alterar visibilidade sem
+  confirmacao da Stephanie.
